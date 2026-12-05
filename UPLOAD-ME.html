@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maritime Monitoring</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  work: an operations console for patrol and screening staff
+   IDEA   a harbour master's plotting table: sea chart, watch list, logbook
+   PICTURE the chart of the eastern Gulf of Thailand with vessels and tracks on it
+   COLOUR white panels on cool grey, navy controls, chart-blue sea, alert red / amber / green
+   TYPE   IBM Plex Sans Thai + IBM Plex Sans
+   LAYOUT laptop: areas | chart + timeline | screening list; phone: chart, timeline, list */
+:root{color-scheme:light dark;
+--bg:light-dark(#e5e9ed,#0b1218);--panel:light-dark(#ffffff,#121c25);--panel2:light-dark(#f1f3f5,#19252f);--line:light-dark(#d1d7dd,#283745);
+--ink:light-dark(#16202a,#e2e9ef);--muted:light-dark(#596673,#8e9fae);--pri:light-dark(#234f7d,#7aaad9);--on-pri:light-dark(#ffffff,#08121b);
+--chip:light-dark(#c8daee,#21364a);--sea:light-dark(#d8e6ef,#0d1e2a);--land:light-dark(#f7f6f0,#1a252f);--coast:light-dark(#566a7c,#5a768c);
+--grid:light-dark(#c2d3df,#16303f);--area:light-dark(#2a6db0,#7fb2e5);--z-coast:light-dark(#1f7fa8,#6cc3e6);--z-park:light-dark(#2f7d3f,#73c98a);--z-close:light-dark(#c2410c,#fb923c);--draw:light-dark(#b8322a,#ef7b70);
+--hi:light-dark(#b8322a,#ef7b70);--hi-bg:light-dark(#f4d9d5,#3a1d1b);--md:light-dark(#b86f05,#f0b04f);--md-bg:light-dark(#f8e7c6,#382a12);
+--lo:light-dark(#2f7549,#6cc18c);--lo-bg:light-dark(#d9eadd,#16301f);--in:light-dark(#68737f,#9aa6b2);--in-bg:light-dark(#eceef1,#212b35)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans Thai","IBM Plex Sans",system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h2{font-size:16px;margin:0 0 10px;font-weight:700}
+h3{font-size:14px;margin:0;font-weight:600}
+.top{display:flex;align-items:center;gap:14px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{background:var(--chip);padding:7px 18px;border-radius:8px;font:700 16px/1.3 "IBM Plex Sans",sans-serif;letter-spacing:.01em}
+.upd{color:var(--muted);font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.views{display:inline-flex;margin-inline:auto;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:3px}
+.views button{border:0;background:none;padding:6px 18px;border-radius:7px;font-weight:500}
+.views button[aria-pressed=true]{background:var(--pri);color:var(--on-pri)}
+.hbtns{display:flex;gap:6px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--pri)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--on-pri)}
+.btn.on{background:var(--chip);border-color:var(--pri)}
+.btn.sm{min-height:30px;padding:3px 10px;font-size:13px}
+.btn.wide{width:100%}
+.btn.ghost{background:none}
+.link{border:0;background:none;color:var(--pri);text-decoration:underline;padding:4px}
+.app{flex:1;display:grid;grid-template-columns:290px minmax(0,1fr) 330px;gap:10px;padding:10px;min-height:0}
+.app:not(.showleft){grid-template-columns:minmax(0,1fr) 330px}
+.app:not(.showleft) .left{display:none}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:0}
+.left{padding:14px;overflow:auto}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-bottom:12px}
+.seg button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 4px;font-size:13.5px;min-height:36px}
+.seg button[aria-selected=true]{background:var(--pri);border-color:var(--pri);color:var(--on-pri)}
+.box{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel2)}
+.box h3{margin-bottom:8px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}
+label>input,label>select,.row input,.row select{display:block;width:100%;margin-top:3px}
+input,select,textarea{border:1px solid var(--line);border-radius:7px;background:var(--panel);padding:6px 9px;min-height:36px;font-size:15px}
+textarea{width:100%;min-height:140px;resize:vertical}
+.row{display:flex;gap:6px;align-items:flex-end}
+.row>*{flex:1}
+.ic{flex:none;width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:var(--panel)}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
+.unit{display:flex;gap:6px;align-items:center;margin-top:3px}.unit input{margin:0}.unit span{color:var(--ink)}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:6px;flex-wrap:wrap}
+.note{font-size:13px;color:var(--muted);margin:0 0 8px}
+.err{color:var(--hi);font-size:13px;margin:4px 0 0;min-height:0}
+.err:empty{display:none}
+.sub{margin:16px 0 8px;font-size:13px;color:var(--muted);font-weight:500}
+.alist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.alist li{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:5px 6px 5px 10px}
+.alist .aid{font-weight:700;font-size:13px;color:var(--area);white-space:nowrap}
+.alist .anm{flex:1;font-size:13.5px;line-height:1.3;border:0;background:none;text-align:left;padding:2px 0}
+.alist .anm small{display:block;color:var(--muted);font-size:12.5px}
+.alist input{min-height:auto;width:16px;height:16px;accent-color:var(--pri)}
+.pgroup{margin:10px 0 4px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+.pgroup i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.plist{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.plist li{display:flex;align-items:flex-start;gap:8px;padding:4px 2px}
+.plist input{min-height:auto;width:16px;height:16px;margin-top:3px;accent-color:var(--pri);flex:none}
+.plist button{border:0;background:none;text-align:left;padding:0;font-size:13.5px;line-height:1.35}
+.plist small{display:block;color:var(--muted);font-size:12.5px}
+.live{display:inline-block;font-size:11.5px;font-weight:700;background:var(--md);color:#fff;border-radius:999px;padding:0 7px;margin-left:4px;vertical-align:1px}
+.disclaim{font-size:12.5px;color:var(--muted);margin:8px 0 0;border-left:3px solid var(--line);padding-left:8px}
+.prow{display:flex;justify-content:space-between;align-items:center;margin-top:16px}
+.prow .sub{margin:0}
+.xbtn{border:0;background:none;color:var(--muted);width:30px;height:30px;display:grid;place-items:center;border-radius:6px}
+.xbtn:hover{color:var(--hi);background:var(--panel2)}
+.center{display:flex;flex-direction:column;overflow:hidden}
+.mh{display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap;min-height:50px}
+.mh h2{margin:0;font-size:15px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:2px 12px;font-size:13px;min-height:28px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--chip);border-color:var(--area)}
+.map{position:relative;flex:1;min-height:260px;overflow:hidden}
+#basesvg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#tiles{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#tiles img{position:absolute;max-width:none;user-select:none}
+:root[data-theme=dark] #tiles,.dk #tiles{filter:none}
+.layersel{position:absolute;left:10px;top:10px;z-index:2;min-height:32px;font-size:13px;padding:3px 8px}
+.attrib{position:absolute;right:6px;bottom:4px;z-index:2;font-size:11px;color:#333;background:rgb(255 255 255/.75);padding:0 5px;border-radius:4px}
+#mapsvg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+#mapsvg:active{cursor:grabbing}
+.map.drawing #mapsvg{cursor:crosshair}
+#mapsvg text{font-family:"IBM Plex Sans",sans-serif;paint-order:stroke;stroke:light-dark(#fff,#0d1e2a);stroke-width:4px;stroke-linejoin:round}
+.gl{font-size:12px;fill:light-dark(#3d4b58,#c9d6e2)}
+.vl{font-size:13px;font-weight:600;fill:var(--ink)}
+.al{font-size:13px;font-weight:700;fill:var(--area)}
+.mtools{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.mtools button{width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);background:var(--panel);border-radius:8px}
+.scale{position:absolute;right:12px;bottom:24px;background:rgb(255 255 255/.75);color:#222;padding:0 6px;border-radius:4px;text-align:right;font-size:12px;color:var(--muted);z-index:2;font-variant-numeric:tabular-nums}
+.scale i{display:block;height:6px;border:1.5px solid var(--muted);border-top:0;margin-bottom:2px}
+.drawbar{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:13px;z-index:2;white-space:nowrap}
+.callout{position:absolute;z-index:2;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;line-height:1.35;box-shadow:0 2px 10px rgb(0 0 0/.12);pointer-events:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.callout b{display:block;font-weight:600}
+.infocard{position:absolute;right:56px;top:10px;z-index:2;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:13.5px;max-width:min(330px,calc(100% - 80px));box-shadow:0 2px 12px rgb(0 0 0/.12)}
+.infocard ul{margin:0;padding-left:18px}
+.infocard li::marker{color:var(--hi)}
+.backbtn{margin-right:4px}
+.tlx{flex:1;overflow:auto;padding:12px 16px;display:none}
+.center.expanded .map{display:none}
+.center.expanded .tlx{display:block}
+.tlx-row{margin-bottom:16px;cursor:pointer}
+.tlx-h{text-align:right;font-weight:700;font-size:15px;margin-bottom:4px}
+.tlx-bar .tl-cov,.tlx-bar .tl-seg{top:0;height:100%}
+.tlx-bar{position:relative;height:14px;background:var(--panel2);border:1px solid var(--line);border-radius:7px}
+.tl{border-top:1px solid var(--line);padding:10px 14px 8px;position:relative;flex:none}
+.tl-grip{position:absolute;top:0;left:50%;transform:translate(-50%,-50%);width:76px;height:16px;border-radius:8px;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;padding:0}
+.tl-grip::before{content:"";width:34px;height:3px;border-radius:2px;background:var(--muted)}
+.tl-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tl-top select{min-height:32px;padding:3px 6px;font-size:14px}
+.clock{border:1px solid var(--line);border-radius:7px;padding:3px 12px;font:600 15px/1.6 "IBM Plex Sans",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tl-title{margin-left:auto;font-weight:700;font-size:16px;white-space:nowrap}
+.tl-track{position:relative;height:42px;margin-top:8px;cursor:ew-resize;user-select:none;touch-action:none}
+.tl-base,.tl-seg,.tl-cov{position:absolute;top:6px;height:12px;border-radius:6px}
+.tl-base{left:0;right:0;background:var(--panel2);border:1px solid var(--line)}
+.tl-cov{background:color-mix(in srgb,var(--muted) 35%,transparent)}
+.tl-seg{min-width:4px}
+.tl-tick{position:absolute;top:20px;font-size:12px;color:var(--muted);transform:translateX(-50%);white-space:nowrap;font-variant-numeric:tabular-nums}
+.tl-tick::before{content:"";position:absolute;left:50%;top:-2px;height:5px;border-left:1px solid var(--muted)}
+.tl-head{position:absolute;top:-4px;height:32px;width:2px;margin-left:-1px;background:var(--ink);pointer-events:none}
+.tl-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.tl-hint{margin-right:auto;font-size:12.5px;color:var(--muted)}
+.grp{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.grp button{border:0;background:var(--panel);min-width:38px;height:32px;padding:0 9px;font-size:13px;display:grid;place-items:center;font-family:"IBM Plex Sans",sans-serif}
+.grp button+button{border-left:1px solid var(--line)}
+.grp button[aria-pressed=true]{background:var(--chip);font-weight:700}
+.right{display:flex;flex-direction:column;overflow:hidden}
+.rhead{padding:12px 14px 4px;display:flex;align-items:baseline;gap:8px}
+.rhead h2{margin:0;font:700 17px/1.3 "IBM Plex Sans","IBM Plex Sans Thai",sans-serif}
+.rcount{color:var(--muted);font-size:13px}
+.rhint{margin:0 14px 8px;font-size:12.5px;color:var(--muted)}
+.cards{overflow:auto;padding:2px 12px 12px;flex:1}
+.card{--c:var(--in);--cb:var(--in-bg);background:var(--cb);border:1px solid color-mix(in srgb,var(--c) 30%,transparent);border-radius:10px;padding:10px 12px;margin-bottom:10px;cursor:pointer;user-select:none}
+.card.lv-high{--c:var(--hi);--cb:var(--hi-bg)}.card.lv-medium{--c:var(--md);--cb:var(--md-bg)}.card.lv-low{--c:var(--lo);--cb:var(--lo-bg)}
+.card.sel{outline:2px solid var(--c);outline-offset:1px}
+.card.passed{opacity:.62}
+.card header{display:flex;align-items:center;gap:6px}
+.mmsi{font:700 15px/1.3 "IBM Plex Sans",sans-serif;font-variant-numeric:tabular-nums}
+.lvi{margin-left:auto;color:var(--c);display:flex}
+.star{border:0;background:none;padding:2px;color:var(--muted);display:grid;place-items:center;width:30px;height:30px;border-radius:6px}
+.star.on{color:light-dark(#1d2a36,#f2d36b)}.star.on svg{fill:currentColor}
+.badge{font-size:12px;font-weight:600;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.badge.inspect{background:var(--hi);color:#fff}.badge.pass{background:var(--lo);color:#fff}
+.vb{font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;white-space:nowrap;border:1.5px solid}
+.vb-no{color:var(--hi);border-color:var(--hi)}.vb-ok{color:var(--lo);border-color:var(--lo)}.vb-chk{color:var(--md);border-color:var(--md)}
+.facts{margin:6px 0 8px;padding-left:18px;font-size:13.5px;line-height:1.45}
+.det{margin:6px 0 8px;font-size:13.5px;display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
+.det dt{color:var(--muted)}.det dd{margin:0;font-variant-numeric:tabular-nums}
+.cact{display:flex;gap:6px;flex-wrap:wrap}.cact .btn{flex:1}
+.empty{text-align:center;padding:28px 12px;color:var(--muted);font-size:14px}
+.empty svg{width:64px;height:64px;stroke:var(--muted);fill:none;stroke-width:1.4;margin-bottom:6px}
+.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+.empty p{margin:0 0 12px}
+.tablev{grid-column:1/-1;display:none;flex-direction:column;overflow:hidden;padding:14px}
+.app.tablemode{grid-template-columns:minmax(0,1fr)}
+.app.tablemode>.left,.app.tablemode>.center,.app.tablemode>.right{display:none}
+.app.tablemode>.tablev{display:flex}
+.tv-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.tv-head h2{margin:0 10px 0 0;font:700 18px/1.3 "IBM Plex Sans",sans-serif}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tv-tools{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap;align-items:center}
+.tv-tools label{display:flex;align-items:center;gap:6px;margin:0;color:var(--ink);font-size:14px}
+.tv-tools label select{margin:0;width:auto}
+.scroll{overflow:auto;flex:1}
+table{width:100%;border-collapse:separate;border-spacing:4px;font-size:14px}
+th{background:var(--chip);font-weight:600;padding:10px 8px;border-radius:6px;position:sticky;top:0;z-index:1;white-space:nowrap}
+td{background:var(--panel2);padding:10px 8px;border-radius:6px;text-align:center;vertical-align:middle}
+td.l{text-align:left}
+td.time,td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+td.lv{font-weight:600}
+td.lv-high{background:var(--hi-bg);color:var(--hi)}td.lv-medium{background:var(--md-bg);color:var(--md)}td.lv-low{background:var(--lo-bg);color:var(--lo)}td.lv-info{background:var(--in-bg);color:var(--in)}
+td ul{margin:0 0 6px;padding-left:16px;font-size:13px;text-align:left}
+tr.is-inspect td:first-child{box-shadow:inset 3px 0 0 var(--hi)}
+.sbtns{display:inline-flex;gap:4px}
+.sbtn{width:34px;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--panel);display:grid;place-items:center;color:var(--muted)}
+.sbtn.on.ok{background:var(--lo);border-color:var(--lo);color:#fff}
+.sbtn.on.no{background:var(--hi);border-color:var(--hi);color:#fff}
+td select{font-size:13px}
+.tempty{padding:40px 10px;color:var(--muted)}
+.inspl{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.inspl li{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px;white-space:pre-wrap}
+.inspl time{display:block;color:var(--muted);font-size:12.5px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:9px;font-size:14px;display:flex;gap:12px;align-items:center;z-index:50;box-shadow:0 6px 20px rgb(0 0 0/.25)}
+.toast[hidden]{display:none}
+.toast button{border:0;background:none;color:inherit;text-decoration:underline;font-weight:600}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:0;width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 40px)}
+dialog::backdrop{background:rgb(10 20 30/.45)}
+.dlg{padding:18px 20px;overflow:auto;max-height:calc(100vh - 42px)}
+.dlg h2{font-size:18px}
+.dlg h3{margin:18px 0 6px;font-size:15px}
+.dlg p,.dlg li{font-size:14px}
+.dlg ul{padding-left:20px;margin:6px 0}
+.dlghead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+pre{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.45;overflow:auto;max-height:260px;margin:6px 0}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+#paste{min-height:110px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace}
+@media (max-width:1180px){
+.app,.app:not(.showleft){grid-template-columns:minmax(0,1fr) 300px}
+.app .left{display:none}
+.app.showleft .left{display:block;position:fixed;left:10px;top:64px;bottom:10px;width:min(320px,calc(100vw - 20px));z-index:30;box-shadow:0 10px 30px rgb(0 0 0/.25)}
+}
+@media (max-width:820px){
+html,body{height:auto}
+body{overflow:auto}
+.app,.app:not(.showleft){display:flex;flex-direction:column}
+.app.showleft .left{position:static;width:auto;box-shadow:none}
+.center{min-height:0}
+.map{flex:none;height:56vh;min-height:320px}
+.right{max-height:none}
+.cards{overflow:visible}
+.views{margin-inline:0}
+.hbtns{margin-left:auto}
+.tl-title{margin-left:0;width:100%}
+.tl-hint{display:none}
+.tablev{padding:10px}
+.tv-tools{margin-left:0}
+}
+@media (max-width:600px){
+.brand{padding:6px 12px;font-size:15px}
+.upd{order:5;width:100%}
+.hbtns .btn span{display:none}
+table{font-size:13px}
+.stack thead{display:none}
+.stack tr{display:grid;padding-block:6px;border-bottom:1px solid var(--line)}
+.stack td{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;background:none;padding:5px 4px}
+.stack td::before{content:attr(data-l);color:var(--muted);text-align:left;flex:none}
+.stack td ul{text-align:left}
+.infocard{right:10px;top:auto;bottom:40px;max-width:calc(100% - 20px)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Maritime Monitoring</div>
+  <span class="upd" id="upd">รอผลจากโมเดล</span>
+  <nav class="views" aria-label="มุมมอง">
+    <button id="vMap" data-v="map" aria-pressed="true">แผนที่</button>
+    <button id="vTable" data-v="table" aria-pressed="false">ตาราง</button>
+  </nav>
+  <div class="hbtns">
+    <button class="btn pri" id="bArea"><svg class="i" viewBox="0 0 24 24"><path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2z"/><path d="M9 4v14M15 6v14"/></svg><span>กำหนดพื้นที่</span></button>
+    <button class="btn" id="bTheme" aria-label="ธีม"><svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span>ธีม</span></button>
+    <button class="btn" id="bHelp"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg><span>ช่วยเหลือ</span></button>
+  </div>
+</header>
+
+<main class="app showleft" id="app">
+  <aside class="pane left" id="left">
+    <div id="areaPanel">
+      <h2>กำหนดพื้นที่ที่ต้องการตรวจสอบ</h2>
+      <div class="seg" role="tablist" id="areaTabs">
+        <button role="tab" data-at="bbox" aria-selected="true">พิกัด</button>
+        <button role="tab" data-at="coast" aria-selected="false">ระยะจากชายฝั่ง</button>
+        <button role="tab" data-at="draw" aria-selected="false">วาดพื้นที่</button>
+      </div>
+      <form class="box" id="areaForm" novalidate>
+        <h3>กำหนดพื้นที่</h3>
+        <div class="row"><label>ชื่อพื้นที่<input id="aName" placeholder="พื้นที่ใหม่" autocomplete="off"></label><button type="button" class="ic" id="aNew" title="เริ่มพื้นที่ใหม่" aria-label="เริ่มพื้นที่ใหม่"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+        <div data-k="bbox" class="g2">
+          <label>Latitude ต่ำสุด<input id="aLat0" inputmode="decimal" value="11.2"></label>
+          <label>Latitude สูงสุด<input id="aLat1" inputmode="decimal" value="12.4"></label>
+          <label>Longitude ต่ำสุด<input id="aLon0" inputmode="decimal" value="101.0"></label>
+          <label>Longitude สูงสุด<input id="aLon1" inputmode="decimal" value="102.6"></label>
+        </div>
+        <div data-k="coast" hidden>
+          <label>เลือกช่วงชายฝั่ง<select id="aCoast"></select></label>
+          <label>ระยะออกจากชายฝั่ง<span class="unit"><input id="aKm" inputmode="decimal" value="11.2"><span>km</span></span></label>
+        </div>
+        <div data-k="draw" hidden>
+          <p class="note">คลิกบนแผนที่เพื่อวางจุดทีละจุด แล้วคลิกที่จุดแรกหรือดับเบิลคลิกเพื่อปิดรูป</p>
+          <p class="note" id="drawStat">ยังไม่ได้วางจุด</p>
+          <div class="actions" style="justify-content:flex-start;margin:0 0 6px"><button type="button" class="btn" id="aDraw">เริ่มวาด</button><button type="button" class="btn ghost" id="aUndo">ลบจุดล่าสุด</button></div>
+        </div>
+        <p class="err" id="aErr"></p>
+        <div class="actions"><button type="button" class="btn" id="aPrev">ดูตัวอย่าง</button><button type="submit" class="btn pri">ยืนยัน</button></div>
+      </form>
+      <p class="sub">พื้นที่ที่บันทึกไว้</p>
+      <ul class="alist" id="areaList"></ul>
+      <div class="prow"><p class="sub">พื้นที่ตามประกาศ</p><button type="button" class="btn sm" id="pFit">ดูทั้งหมด</button></div>
+      <div id="presetList"></div>
+      <p class="disclaim">แนวเขตวาดโดยประมาณจากคำอธิบายในประกาศกรมประมงและกรมอุทยานฯ ใช้อ้างอิงบนแผนที่เท่านั้น ไม่ใช่แนวเขตตามกฎหมาย ตรวจพิกัดจริงจากประกาศฉบับเต็มในราชกิจจานุเบกษาก่อนใช้บังคับ</p>
+    </div>
+    <div id="inspPanel" hidden>
+      <h2>ผลการตรวจ</h2>
+      <p class="note" id="inspFor"></p>
+      <form id="inspForm" novalidate>
+        <textarea id="inspText" placeholder="กรอกรายละเอียด..."></textarea>
+        <div class="actions"><button class="btn pri" type="submit">ส่ง</button></div>
+      </form>
+      <ul class="inspl" id="inspList"></ul>
+    </div>
+  </aside>
+
+  <section class="pane center" id="center">
+    <div class="mh" id="mh"></div>
+    <div class="map" id="map">
+      <svg id="basesvg" aria-hidden="true"></svg>
+      <div id="tiles"></div>
+      <svg id="mapsvg" role="img" aria-label="แผนที่ติดตามเรือ"></svg>
+      <select id="layerSel" class="layersel" aria-label="ชนิดแผนที่"></select>
+      <div class="attrib">แผนที่ © Esri, HERE, Garmin, © OpenStreetMap contributors</div>
+      <div id="mapov"></div>
+      <div class="mtools">
+        <button id="zIn" aria-label="ซูมเข้า"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button id="zOut" aria-label="ซูมออก"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        <button id="zFit" aria-label="ดูทั้งพื้นที่"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      </div>
+      <div class="scale" id="scale"></div>
+    </div>
+    <div class="tlx" id="tlx"></div>
+    <section class="tl" id="tl">
+      <button class="tl-grip" id="tlGrip" aria-label="ขยาย Timeline ทุกลำ"></button>
+      <div class="tl-top">
+        <select id="dD" aria-label="วัน"></select><select id="dM" aria-label="เดือน"></select><select id="dY" aria-label="ปี"></select>
+        <output class="clock" id="clock">00 : 00</output>
+        <div class="tl-title" id="tlTitle"></div>
+      </div>
+      <div class="tl-track" id="track"></div>
+      <div class="tl-ctl">
+        <span class="tl-hint">เลื่อนลูกกลิ้งเมาส์บนแถบเวลาเพื่อปรับความละเอียด</span>
+        <div class="grp"><button id="pPrev" aria-label="เหตุการณ์ก่อนหน้า">&lt;&lt;</button><button id="pPlay" aria-label="เล่น"></button><button id="pNext" aria-label="เหตุการณ์ถัดไป">&gt;&gt;</button></div>
+        <div class="grp" id="speeds"><button data-s="1" aria-pressed="true">x1</button><button data-s="1.5" aria-pressed="false">x1.5</button><button data-s="2" aria-pressed="false">x2</button></div>
+        <div class="grp"><button id="m5">−5 m</button><button id="p5">+5 m</button></div>
+        <button class="btn sm" id="pReset">Reset</button>
+      </div>
+    </section>
+  </section>
+
+  <aside class="pane right" id="right">
+    <div class="rhead"><h2 id="rTitle">Vessel Screening</h2><span class="rcount" id="rCount"></span></div>
+    <p class="rhint" id="rHint">ดับเบิลคลิกการ์ด = ผ่าน ไม่ต้องตรวจ<br>คลิกขวาสองครั้ง = ส่งไปตรวจ</p>
+    <div class="cards" id="cards"></div>
+  </aside>
+
+  <section class="pane tablev" id="tablev">
+    <div class="tv-head">
+      <h2>Vessel Screening</h2>
+      <div class="tabs" id="tabs">
+        <button class="btn sm" data-tab="all"></button>
+        <button class="btn sm" data-tab="watch"></button>
+        <button class="btn sm" data-tab="screened"></button>
+      </div>
+      <div class="tv-tools">
+        <select id="fz" aria-label="กรองเขต"></select>
+        <input id="q" placeholder="ค้นหารหัสเรือ / Alert ID" aria-label="ค้นหา">
+        <label>Sort :<select id="sort"><option value="time">เวลาล่าสุด</option><option value="level">ระดับ Alert</option><option value="area">เขต</option><option value="ais">AIS ล่าสุด</option></select></label>
+      </div>
+    </div>
+    <div class="scroll"><table class="stack" id="tbl"></table></div>
+  </section>
+</main>
+
+<div class="toast" id="toast" hidden role="status"><span id="toastMsg"></span><button id="toastUndo">เลิกทำ</button></div>
+
+<dialog id="help">
+  <div class="dlg">
+    <div class="dlghead"><h2>ช่วยเหลือ</h2><button class="btn sm" id="helpClose">ปิด</button></div>
+    <h3>การใช้งาน</h3>
+    <ul>
+      <li>กำหนดพื้นที่ตรวจสอบได้ 3 แบบ: ระบุพิกัด, ระยะออกจากชายฝั่ง หรือวาดรูปหลายเหลี่ยมบนแผนที่ กด “ดูตัวอย่าง” ก่อน “ยืนยัน”</li>
+      <li>คลิกการ์ดเรือเพื่อดูตำแหน่งและเส้นทางบนแผนที่ ปุ่มดาวใช้กับเรือที่กำลังสนใจแต่ยังตัดสินใจไม่ได้ เรือที่ติดดาวอยู่บนสุดเสมอ</li>
+      <li>ดับเบิลคลิกการ์ด = คัดกรองว่าผ่าน ไม่ต้องตรวจ, คลิกขวาสองครั้ง = ส่งไปตรวจ (กด “เลิกทำ” ได้ทันที)</li>
+      <li>เลื่อนลูกกลิ้งเมาส์บนแถบเวลาเพื่อซูมช่วงเวลา ลากบนแถบเพื่อเลือกเวลา ปุ่ม &lt;&lt; / &gt;&gt; ข้ามไปยังเหตุการณ์ก่อนหน้า/ถัดไป</li>
+      <li>เรือที่ส่งไปตรวจจะอยู่แท็บ “เรือคัดกรองแล้ว” ในหน้าตาราง พร้อมแผนที่ประกอบการลาดตระเวนและช่องบันทึกผลการตรวจ</li>
+    </ul>
+    <h3>ส่งผลจากโมเดลเข้าหน้านี้</h3>
+    <p>หน้านี้ไม่มีผลของโมเดลอยู่ในตัว ทีมโมเดลส่งผลเข้ามาได้ 3 ทาง: เรียก <code>MaritimeUI.load(json)</code>, ตั้งค่า <code>RESULTS_URL</code> ในสคริปต์ให้ชี้ไปที่ไฟล์ JSON (ดึงใหม่ทุก 60 วินาที) หรือวาง JSON ในช่องด้านล่าง</p>
+    <div class="dlghead"><span class="note" style="margin:0">รูปแบบข้อมูล</span><button class="btn sm" id="copySchema">คัดลอก</button></div>
+<pre><code id="schema">{
+  "updatedAt": "2026-09-15T14:32:00+07:00",
+  "vessels": [
+    { "mmsi": "663103000", "type": "ประมง (Trawler)",
+      "track": [ { "t": "2026-09-15T13:10:00+07:00", "lat": 11.788, "lon": 101.558 } ] }
+  ],
+  "alerts": [
+    { "id": "AL-101", "mmsi": "663103000", "level": "high",
+      "title": "อาจพบกิจกรรมประมงในพื้นที่ติดตาม",
+      "start": "2026-09-15T13:10:00+07:00", "end": "2026-09-15T14:30:00+07:00",
+      "area": "A-01", "status": "active", "vesselType": "ประมง (Trawler)",
+      "eventPos": [11.788, 101.558], "lastPos": [11.734, 101.617],
+      "lastAis": "2026-09-15T14:30:00+07:00" }
+  ]
+}</code></pre>
+    <ul>
+      <li><code>level</code>: high (แดง), medium (ส้ม), low (เขียว), info (เทา)</li>
+      <li><code>status</code>: active, ended, unknown</li>
+      <li><code>eventPos</code>, <code>lastPos</code>, <code>lastAis</code> ไม่บังคับ ถ้าไม่ส่งมาจะคำนวณจาก track</li>
+      <li>รับผลการคัดกรองกลับได้ด้วย <code>MaritimeUI.on('screening', fn)</code>, <code>on('inspection', fn)</code>, <code>on('areas', fn)</code></li>
+    </ul>
+    <textarea id="paste" placeholder="วาง JSON ผลของโมเดลที่นี่"></textarea>
+    <p class="err" id="pasteErr"></p>
+    <div class="actions" style="justify-content:flex-start">
+      <button class="btn pri" id="pasteLoad">โหลดผล</button>
+      <label class="btn" style="margin:0;color:var(--ink)">เลือกไฟล์ .json<input type="file" id="file" accept=".json,application/json" hidden></label>
+      <button class="btn" id="copyAreas">คัดลอกพื้นที่ (JSON)</button>
+      <button class="btn" id="demoBtn">โหลดข้อมูลตัวอย่าง</button>
+      <button class="btn ghost" id="clearBtn">ล้างผลโมเดล</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+{
+const RESULTS_URL = ''; // URL ไฟล์ผลโมเดล (JSON) เมื่อนำไปโฮสต์เอง เช่น '/api/results.json'
+const LANDRAW = [[[104.2,14.2],[104.2,10.55],[104.18,10.549],[104.129,10.563],[104.115,10.561],[104.09,10.554],[104.072,10.556],[103.974,10.583],[103.96,10.585],[103.946,10.588],[103.917,10.612],[103.917,10.618],[103.895,10.659],[103.877,10.659],[103.874,10.664],[103.874,10.672],[103.87,10.679],[103.87,10.694],[103.866,10.699],[103.859,10.679],[103.859,10.659],[103.866,10.622],[103.863,10.603],[103.856,10.586],[103.834,10.556],[103.82,10.544],[103.809,10.537],[103.791,10.536],[103.766,10.536],[103.755,10.537],[103.748,10.542],[103.744,10.549],[103.737,10.556],[103.726,10.559],[103.708,10.559],[103.701,10.563],[103.701,10.556],[103.722,10.544],[103.74,10.525],[103.748,10.509],[103.726,10.502],[103.694,10.504],[103.654,10.495],[103.636,10.495],[103.625,10.5],[103.618,10.515],[103.614,10.529],[103.614,10.536],[103.611,10.551],[103.607,10.556],[103.6,10.556],[103.593,10.554],[103.586,10.549],[103.578,10.551],[103.571,10.556],[103.56,10.563],[103.553,10.586],[103.542,10.596],[103.524,10.612],[103.506,10.605],[103.503,10.617],[103.506,10.635],[103.521,10.645],[103.528,10.652],[103.539,10.669],[103.546,10.689],[103.55,10.703],[103.568,10.726],[103.607,10.738],[103.683,10.742],[103.69,10.742],[103.69,10.748],[103.676,10.752],[103.672,10.758],[103.679,10.801],[103.683,10.809],[103.69,10.816],[103.701,10.823],[103.712,10.831],[103.722,10.845],[103.726,10.856],[103.722,10.895],[103.708,10.931],[103.679,10.98],[103.661,11.03],[103.676,11.064],[103.654,11.078],[103.647,11.083],[103.614,11.086],[103.604,11.091],[103.596,11.098],[103.582,11.133],[103.56,11.152],[103.532,11.162],[103.503,11.165],[103.51,11.159],[103.496,11.138],[103.488,11.138],[103.485,11.145],[103.467,11.152],[103.467,11.145],[103.474,11.133],[103.467,11.118],[103.449,11.091],[103.467,11.1],[103.47,11.089],[103.463,11.071],[103.438,11.025],[103.431,11.007],[103.427,10.985],[103.416,10.958],[103.413,10.946],[103.416,10.937],[103.42,10.921],[103.42,10.909],[103.416,10.894],[103.402,10.885],[103.388,10.882],[103.373,10.885],[103.37,10.88],[103.362,10.877],[103.352,10.872],[103.344,10.895],[103.323,10.909],[103.298,10.921],[103.276,10.932],[103.236,10.909],[103.218,10.892],[103.222,10.878],[103.208,10.878],[103.197,10.877],[103.186,10.872],[103.182,10.865],[103.161,10.873],[103.139,10.877],[103.128,10.882],[103.139,10.899],[103.11,10.922],[103.103,10.926],[103.096,10.934],[103.1,10.951],[103.107,10.968],[103.114,10.971],[103.11,11.002],[103.1,11.052],[103.1,11.081],[103.103,11.089],[103.11,11.1],[103.118,11.113],[103.118,11.132],[103.118,11.149],[103.114,11.16],[103.1,11.187],[103.096,11.194],[103.096,11.203],[103.092,11.211],[103.089,11.218],[103.082,11.219],[103.064,11.219],[103.056,11.221],[103.06,11.231],[103.071,11.238],[103.078,11.245],[103.071,11.255],[103.071,11.262],[103.078,11.273],[103.107,11.299],[103.136,11.316],[103.146,11.302],[103.154,11.302],[103.154,11.317],[103.143,11.343],[103.139,11.358],[103.125,11.353],[103.118,11.349],[103.114,11.344],[103.1,11.356],[103.096,11.366],[103.096,11.38],[103.092,11.398],[103.085,11.414],[103.071,11.434],[103.064,11.447],[103.074,11.444],[103.078,11.432],[103.085,11.432],[103.092,11.444],[103.103,11.452],[103.114,11.458],[103.128,11.461],[103.143,11.454],[103.161,11.431],[103.175,11.425],[103.143,11.485],[103.132,11.495],[103.139,11.505],[103.132,11.508],[103.125,11.495],[103.132,11.486],[103.128,11.478],[103.121,11.469],[103.114,11.468],[103.103,11.473],[103.092,11.491],[103.064,11.503],[103.056,11.525],[103.056,11.55],[103.056,11.571],[103.049,11.564],[103.053,11.584],[103.056,11.591],[103.049,11.591],[103.042,11.594],[103.038,11.604],[103.038,11.571],[103.035,11.554],[103.031,11.544],[103.024,11.544],[103.013,11.547],[102.999,11.544],[102.984,11.537],[102.974,11.528],[102.956,11.557],[102.974,11.571],[102.981,11.564],[102.995,11.55],[103.002,11.55],[102.999,11.559],[102.988,11.572],[102.981,11.584],[102.981,11.625],[102.995,11.637],[103.006,11.631],[103.024,11.623],[103.042,11.625],[103.042,11.631],[103.031,11.631],[103.02,11.633],[103.013,11.64],[103.01,11.647],[103.01,11.653],[103.017,11.653],[103.017,11.66],[103.006,11.655],[102.995,11.653],[102.995,11.66],[102.988,11.674],[102.981,11.674],[102.981,11.653],[102.974,11.66],[102.974,11.638],[102.97,11.667],[102.977,11.687],[102.988,11.702],[103.002,11.714],[103.013,11.719],[103.02,11.721],[103.031,11.719],[103.042,11.711],[103.053,11.706],[103.067,11.707],[103.078,11.716],[103.085,11.728],[103.078,11.728],[103.071,11.716],[103.056,11.716],[103.042,11.724],[103.031,11.734],[103.024,11.734],[102.981,11.714],[102.977,11.721],[102.97,11.733],[102.963,11.746],[102.963,11.758],[102.956,11.767],[102.934,11.778],[102.898,11.831],[102.909,11.797],[102.956,11.746],[102.97,11.714],[102.966,11.697],[102.956,11.669],[102.956,11.653],[102.966,11.61],[102.963,11.593],[102.956,11.571],[102.952,11.583],[102.945,11.601],[102.941,11.615],[102.938,11.621],[102.92,11.638],[102.912,11.647],[102.905,11.667],[102.909,11.718],[102.905,11.741],[102.894,11.77],[102.826,11.858],[102.783,11.892],[102.776,11.903],[102.776,11.968],[102.768,12.011],[102.75,12.04],[102.632,12.152],[102.632,12.162],[102.653,12.16],[102.642,12.175],[102.603,12.204],[102.606,12.214],[102.606,12.221],[102.588,12.212],[102.574,12.209],[102.563,12.202],[102.556,12.184],[102.57,12.091],[102.585,12.067],[102.585,12.06],[102.581,12.049],[102.574,12.049],[102.563,12.054],[102.552,12.057],[102.552,12.082],[102.549,12.091],[102.531,12.114],[102.506,12.133],[102.473,12.148],[102.365,12.185],[102.351,12.195],[102.336,12.197],[102.326,12.18],[102.318,12.18],[102.297,12.19],[102.29,12.194],[102.286,12.202],[102.286,12.211],[102.29,12.217],[102.282,12.241],[102.264,12.271],[102.264,12.29],[102.29,12.283],[102.315,12.292],[102.336,12.307],[102.351,12.324],[102.362,12.347],[102.351,12.368],[102.336,12.376],[102.326,12.366],[102.333,12.363],[102.34,12.358],[102.344,12.351],[102.344,12.344],[102.329,12.327],[102.311,12.317],[102.293,12.319],[102.282,12.341],[102.286,12.386],[102.293,12.407],[102.304,12.427],[102.297,12.427],[102.293,12.42],[102.275,12.393],[102.264,12.405],[102.264,12.417],[102.264,12.43],[102.272,12.44],[102.257,12.432],[102.243,12.427],[102.228,12.428],[102.221,12.44],[102.207,12.435],[102.2,12.434],[102.21,12.428],[102.214,12.42],[102.214,12.41],[102.207,12.4],[102.214,12.4],[102.236,12.413],[102.243,12.403],[102.246,12.393],[102.246,12.383],[102.243,12.373],[102.264,12.358],[102.275,12.325],[102.264,12.307],[102.228,12.324],[102.167,12.386],[102.138,12.401],[102.124,12.41],[102.128,12.42],[102.11,12.44],[102.088,12.464],[102.074,12.489],[102.077,12.51],[102.081,12.501],[102.092,12.498],[102.099,12.496],[102.084,12.504],[102.092,12.513],[102.106,12.523],[102.113,12.537],[102.106,12.537],[102.099,12.528],[102.092,12.523],[102.084,12.525],[102.077,12.53],[102.088,12.538],[102.099,12.543],[102.048,12.542],[102.045,12.55],[102.063,12.57],[102.023,12.569],[102.009,12.565],[102.009,12.557],[102.023,12.548],[102.03,12.535],[102.045,12.523],[102.063,12.523],[102.059,12.511],[102.059,12.498],[102.056,12.469],[102.023,12.52],[102.009,12.535],[101.991,12.54],[101.973,12.542],[101.962,12.537],[101.962,12.58],[101.958,12.591],[101.955,12.601],[101.951,12.606],[101.948,12.596],[101.937,12.589],[101.933,12.584],[101.948,12.54],[101.948,12.53],[101.915,12.555],[101.901,12.57],[101.894,12.584],[101.912,12.577],[101.908,12.594],[101.901,12.597],[101.894,12.597],[101.886,12.597],[101.879,12.606],[101.872,12.613],[101.872,12.621],[101.865,12.633],[101.85,12.655],[101.829,12.673],[101.807,12.689],[101.782,12.7],[101.768,12.705],[101.703,12.707],[101.685,12.702],[101.678,12.689],[101.667,12.673],[101.66,12.66],[101.642,12.651],[101.624,12.65],[101.58,12.653],[101.573,12.65],[101.573,12.643],[101.573,12.636],[101.566,12.631],[101.555,12.633],[101.541,12.631],[101.508,12.64],[101.465,12.633],[101.444,12.624],[101.433,12.616],[101.429,12.597],[101.418,12.596],[101.393,12.613],[101.325,12.643],[101.249,12.66],[101.087,12.68],[101.066,12.677],[101.033,12.656],[100.99,12.65],[100.979,12.64],[100.976,12.623],[100.976,12.597],[100.925,12.619],[100.925,12.626],[100.94,12.636],[100.936,12.653],[100.918,12.663],[100.9,12.653],[100.889,12.658],[100.878,12.658],[100.871,12.655],[100.857,12.653],[100.864,12.656],[100.871,12.667],[100.871,12.673],[100.85,12.673],[100.853,12.68],[100.86,12.695],[100.864,12.7],[100.857,12.702],[100.839,12.707],[100.853,12.753],[100.868,12.771],[100.886,12.763],[100.893,12.763],[100.9,12.773],[100.907,12.783],[100.914,12.793],[100.922,12.81],[100.918,12.827],[100.914,12.84],[100.907,12.854],[100.868,12.906],[100.864,12.92],[100.868,12.928],[100.875,12.935],[100.886,12.94],[100.893,12.949],[100.893,12.955],[100.896,12.974],[100.9,12.982],[100.907,12.977],[100.918,12.982],[100.929,12.992],[100.932,13.003],[100.932,13.026],[100.922,13.043],[100.911,13.057],[100.907,13.075],[100.9,13.08],[100.893,13.084],[100.882,13.087],[100.878,13.099],[100.9,13.126],[100.914,13.155],[100.936,13.183],[100.947,13.2],[100.943,13.22],[100.932,13.256],[100.929,13.266],[100.914,13.286],[100.911,13.293],[100.914,13.305],[100.918,13.312],[100.925,13.315],[100.932,13.339],[100.947,13.344],[100.965,13.349],[100.983,13.359],[100.986,13.372],[100.986,13.396],[100.986,13.418],[100.972,13.437],[100.979,13.459],[100.997,13.489],[100.997,13.496],[100.983,13.487],[100.976,13.479],[100.965,13.472],[100.95,13.469],[100.889,13.469],[100.864,13.472],[100.814,13.486],[100.77,13.491],[100.749,13.501],[100.68,13.509],[100.648,13.521],[100.608,13.548],[100.59,13.555],[100.59,13.562],[100.59,13.572],[100.598,13.583],[100.598,13.597],[100.598,13.612],[100.587,13.592],[100.583,13.577],[100.583,13.535],[100.576,13.519],[100.554,13.511],[100.428,13.489],[100.382,13.492],[100.356,13.489],[100.338,13.482],[100.292,13.506],[100.274,13.516],[100.266,13.497],[100.252,13.486],[100.238,13.477],[100.151,13.443],[100.112,13.437],[100.09,13.426],[100.068,13.418],[100.054,13.413],[100.04,13.403],[100.032,13.383],[100.022,13.367],[100,13.372],[100.014,13.366],[100.014,13.349],[100.007,13.334],[99.993,13.322],[99.978,13.317],[99.964,13.31],[99.96,13.293],[99.968,13.259],[100,13.219],[100.058,13.17],[100.068,13.16],[100.076,13.153],[100.076,13.143],[100.079,13.134],[100.086,13.095],[100.104,13.057],[100.101,13.04],[100.094,13.025],[100.061,12.981],[100.054,12.965],[100.043,12.933],[100.029,12.862],[100.025,12.847],[99.989,12.79],[99.975,12.751],[99.964,12.71],[99.96,12.668],[99.96,12.636],[99.96,12.626],[99.978,12.56],[99.982,12.54],[99.978,12.477],[99.982,12.454],[100.011,12.383],[100.011,12.369],[100.004,12.354],[99.982,12.28],[99.982,12.27],[99.993,12.26],[100,12.249],[100.011,12.241],[100.014,12.231],[100.018,12.211],[100.018,12.202],[100.022,12.192],[100.014,12.18],[100.011,12.175],[99.993,12.163],[99.989,12.153],[99.982,12.118],[99.978,12.108],[99.957,12.072],[99.856,11.969],[99.831,11.925],[99.824,11.878],[99.838,11.844],[99.834,11.837],[99.82,11.836],[99.813,11.832],[99.809,11.824],[99.809,11.814],[99.816,11.775],[99.813,11.761],[99.813,11.753],[99.816,11.741],[99.78,11.738],[99.752,11.709],[99.669,11.577],[99.665,11.567],[99.662,11.55],[99.644,11.523],[99.636,11.505],[99.636,11.481],[99.633,11.461],[99.626,11.441],[99.6,11.385],[99.597,11.375],[99.593,11.365],[99.575,11.344],[99.568,11.334],[99.568,11.277],[99.568,11.255],[99.586,11.214],[99.586,11.196],[99.568,11.179],[99.561,11.199],[99.546,11.199],[99.528,11.187],[99.514,11.172],[99.507,11.162],[99.5,11.149],[99.496,11.133],[99.492,11.115],[99.496,11.093],[99.51,11.057],[99.514,11.039],[99.514,11.019],[99.503,10.997],[99.5,10.985],[99.492,10.968],[99.496,10.944],[99.51,10.902],[99.514,10.882],[99.51,10.867],[99.503,10.867],[99.496,10.873],[99.492,10.878],[99.474,10.878],[99.46,10.877],[99.453,10.875],[99.442,10.87],[99.438,10.861],[99.438,10.819],[99.435,10.802],[99.374,10.711],[99.37,10.703],[99.374,10.693],[99.377,10.686],[99.374,10.681],[99.363,10.681],[99.345,10.676],[99.327,10.664],[99.312,10.647],[99.302,10.632],[99.294,10.612],[99.287,10.563],[99.276,10.546],[99.266,10.542],[99.255,10.541],[99.244,10.536],[99.24,10.522],[99.244,10.514],[99.258,10.509],[99.269,10.509],[99.262,10.495],[99.251,10.483],[99.244,10.473],[99.24,10.456],[99.248,10.444],[99.276,10.424],[99.287,10.412],[99.291,10.399],[99.291,10.38],[99.284,10.365],[99.276,10.357],[99.266,10.357],[99.255,10.357],[99.233,10.343],[99.23,10.357],[99.222,10.365],[99.212,10.372],[99.201,10.379],[99.186,10.372],[99.172,10.37],[99.161,10.368],[99.15,10.357],[99.15,10.346],[99.158,10.303],[99.168,10.287],[99.208,10.254],[99.226,10.232],[99.237,10.23],[99.255,10.235],[99.24,10.215],[99.201,10.211],[99.194,10.196],[99.186,10.173],[99.161,10.129],[99.15,10.103],[99.154,10.076],[99.165,10.058],[99.176,10.043],[99.179,10.026],[99.176,10.014],[99.161,10.004],[99.158,9.99],[99.165,9.946],[99.165,9.867],[99.168,9.862],[99.172,9.857],[99.172,9.85],[99.168,9.845],[99.154,9.835],[99.15,9.83],[99.147,9.82],[99.147,9.81],[99.143,9.791],[99.147,9.767],[99.161,9.727],[99.168,9.688],[99.172,9.666],[99.183,9.644],[99.212,9.598],[99.219,9.582],[99.219,9.56],[99.222,9.543],[99.266,9.467],[99.323,9.391],[99.316,9.389],[99.305,9.391],[99.298,9.391],[99.291,9.391],[99.291,9.382],[99.287,9.377],[99.266,9.364],[99.255,9.357],[99.237,9.337],[99.23,9.32],[99.233,9.278],[99.255,9.232],[99.302,9.222],[99.352,9.219],[99.377,9.193],[99.41,9.197],[99.446,9.197],[99.474,9.202],[99.503,9.22],[99.51,9.235],[99.514,9.254],[99.521,9.269],[99.536,9.281],[99.546,9.283],[99.593,9.274],[99.611,9.278],[99.622,9.284],[99.633,9.291],[99.64,9.294],[99.672,9.303],[99.69,9.315],[99.726,9.313],[99.734,9.311],[99.741,9.32],[99.752,9.32],[99.773,9.313],[99.78,9.308],[99.788,9.313],[99.798,9.318],[99.802,9.323],[99.816,9.311],[99.852,9.294],[99.856,9.284],[99.852,9.274],[99.86,9.257],[99.878,9.227],[99.885,9.234],[99.885,9.158],[99.892,9.139],[99.899,9.126],[99.91,9.114],[99.917,9.102],[99.921,9.087],[99.921,9.038],[99.921,9.028],[99.932,9.012],[99.932,9.001],[99,9],[99,14.2]],[[100.068,9.587],[100.076,9.585],[100.086,9.575],[100.09,9.561],[100.079,9.549],[100.072,9.522],[100.068,9.49],[100.061,9.463],[100.032,9.45],[100.029,9.443],[100.029,9.436],[100.025,9.43],[100.018,9.426],[100.011,9.426],[100.004,9.426],[99.957,9.421],[99.946,9.418],[99.942,9.438],[99.935,9.475],[99.928,9.494],[99.942,9.512],[99.939,9.531],[99.932,9.548],[99.928,9.566],[99.935,9.578],[99.96,9.582],[99.986,9.578],[100.043,9.565],[100.061,9.568],[100.068,9.587]],[[104.082,10.372],[104.086,10.353],[104.086,10.249],[104.046,10.151],[104.032,10.097],[104.05,10.07],[104.043,10.048],[104.043,10.036],[104.046,10.026],[104.05,10.009],[104.036,10.017],[104.032,10.022],[104.01,10.031],[103.996,10.075],[103.985,10.159],[103.956,10.233],[103.938,10.265],[103.91,10.289],[103.87,10.308],[103.856,10.321],[103.848,10.36],[103.845,10.372],[103.852,10.373],[103.913,10.365],[103.935,10.367],[103.942,10.375],[103.946,10.38],[103.956,10.395],[103.967,10.402],[103.971,10.412],[103.974,10.424],[103.978,10.433],[103.982,10.443],[103.992,10.449],[104.003,10.451],[104.018,10.439],[104.01,10.446],[104.082,10.372]],[[102.401,12.043],[102.405,12.037],[102.416,12.018],[102.434,12],[102.444,11.984],[102.441,11.968],[102.426,11.961],[102.412,11.971],[102.38,12.003],[102.376,11.991],[102.38,11.979],[102.376,11.971],[102.362,11.968],[102.351,11.969],[102.311,11.981],[102.311,11.974],[102.318,11.961],[102.311,11.966],[102.3,11.973],[102.29,11.974],[102.29,11.981],[102.293,11.995],[102.293,12.057],[102.286,12.067],[102.257,12.131],[102.272,12.131],[102.264,12.14],[102.261,12.145],[102.25,12.153],[102.268,12.153],[102.293,12.145],[102.311,12.146],[102.344,12.123],[102.354,12.111],[102.365,12.098],[102.38,12.072],[102.387,12.059],[102.401,12.049]],[[103.784,10.515],[103.798,10.505],[103.805,10.485],[103.805,10.463],[103.794,10.453],[103.78,10.455],[103.766,10.456],[103.751,10.465],[103.744,10.482],[103.751,10.483],[103.766,10.495],[103.758,10.507],[103.762,10.514],[103.769,10.517],[103.784,10.515]],[[99.698,9.543],[99.705,9.521],[99.683,9.512],[99.669,9.519],[99.698,9.543]],[[99.683,9.62],[99.68,9.612],[99.676,9.624],[99.683,9.62]],[[103.031,11.501],[103.035,11.493],[103.046,11.476],[103.049,11.468],[103.049,11.461],[103.046,11.452],[103.035,11.432],[103.031,11.425],[103.02,11.427],[103.02,11.437],[103.024,11.461],[103.013,11.476],[103.002,11.495],[102.995,11.513],[103.01,11.528],[103.028,11.518],[103.031,11.51],[103.031,11.501]],[[103.334,10.585],[103.337,10.579],[103.337,10.573],[103.334,10.564],[103.33,10.554],[103.323,10.546],[103.312,10.552],[103.29,10.583],[103.287,10.6],[103.29,10.613],[103.301,10.618],[103.312,10.62],[103.319,10.617],[103.323,10.61],[103.312,10.596],[103.312,10.586],[103.312,10.579],[103.319,10.574],[103.326,10.574],[103.33,10.579],[103.334,10.585]],[[103.298,10.731],[103.301,10.726],[103.308,10.726],[103.319,10.721],[103.319,10.706],[103.305,10.703],[103.294,10.696],[103.283,10.688],[103.276,10.672],[103.269,10.679],[103.265,10.691],[103.262,10.703],[103.262,10.71],[103.229,10.721],[103.215,10.733],[103.2,10.748],[103.197,10.762],[103.208,10.775],[103.229,10.782],[103.244,10.779],[103.258,10.767],[103.269,10.755],[103.276,10.745],[103.283,10.74],[103.29,10.74],[103.298,10.731]],[[100.036,9.796],[100.068,9.776],[100.079,9.742],[100.09,9.666],[100.079,9.674],[100.054,9.688],[100,9.71],[99.989,9.72],[99.993,9.732],[99.989,9.744],[99.971,9.764],[99.971,9.771],[99.982,9.793],[99.989,9.801],[99.996,9.798],[100.007,9.796],[100.025,9.798],[100.036,9.796]],[[103.038,11.358],[103.042,11.346],[103.046,11.338],[103.049,11.331],[103.042,11.324],[103.049,11.311],[103.049,11.292],[103.042,11.273],[103.038,11.262],[103.024,11.255],[103.006,11.255],[102.999,11.26],[103.002,11.268],[102.992,11.28],[102.988,11.301],[102.988,11.338],[102.981,11.38],[102.981,11.405],[102.988,11.425],[102.995,11.417],[103.006,11.422],[103.017,11.424],[103.024,11.417],[103.038,11.392],[103.038,11.382],[103.035,11.371],[103.038,11.358]],[[102.563,11.707],[102.588,11.711],[102.606,11.684],[102.606,11.648],[102.592,11.618],[102.592,11.611],[102.606,11.611],[102.596,11.598],[102.596,11.589],[102.599,11.564],[102.592,11.564],[102.585,11.569],[102.578,11.584],[102.57,11.591],[102.563,11.596],[102.531,11.604],[102.538,11.616],[102.542,11.621],[102.545,11.626],[102.545,11.638],[102.542,11.648],[102.531,11.67],[102.531,11.68],[102.549,11.753],[102.556,11.76],[102.563,11.755],[102.567,11.745],[102.57,11.733],[102.57,11.721],[102.563,11.707]]];
+const OFF=7*3600e3, MIN=60e3, HOUR=3600e3, DAY=86400e3;
+const KX=Math.cos(11.9*Math.PI/180);
+const MONTHS=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const LV={high:{n:'แดง',en:'HIGH',c:'var(--hi)'},medium:{n:'ส้ม',en:'MEDIUM',c:'var(--md)'},low:{n:'เขียว',en:'LOW',c:'var(--lo)'},info:{n:'เทา',en:'INFO',c:'var(--in)'}};
+const LVORD={high:0,medium:1,low:2,info:3};
+const STATUS={active:'Active',ended:'Ended',unknown:'Unknown'};
+const PATROL={none:'ยังไม่ออกตรวจ',going:'กำลังออกตรวจ',done:'ตรวจแล้ว'};
+const COAST=[
+ {n:'ชลบุรี (บางแสน – พัทยา)',lat:[12.85,13.45],lon:[100.8,101.05],brg:265},
+ {n:'ระยอง (หาดแม่รำพึง)',lat:[12.55,12.8],lon:[101.15,101.75],brg:185},
+ {n:'จันทบุรี (หาดเจ้าหลาว – คุ้งวิมาน)',lat:[12.2,12.65],lon:[101.75,102.2],brg:215},
+ {n:'ตราด (หาดบานชื่น – คลองใหญ่)',lat:[11.6,12.25],lon:[102.25,102.95],brg:245}];
+const I={
+ star:'<svg class="i" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>',
+ warn:'<svg class="i" viewBox="0 0 24 24"><path d="M12 3.8L21.5 20h-19z"/><path d="M12 10v4.5M12 17.3v.1"/></svg>',
+ alert:'<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.3v.1"/></svg>',
+ ok:'<svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+ no:'<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+ x:'<svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>',
+ play:'<svg class="i" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z" fill="currentColor"/></svg>',
+ pause:'<svg class="i" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></svg>',
+ back:'<svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>',
+ radar:'<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26"/><circle cx="32" cy="32" r="16"/><circle cx="32" cy="32" r="6"/><path d="M32 32L52 16"/></svg>'};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const hm=ms=>{const d=new Date(ms+OFF);return pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())};
+const dayOf=ms=>{const d=new Date(ms+OFF);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())-OFF};
+const fmtPos=p=>p?`${p[0].toFixed(4)}°N, ${p[1].toFixed(4)}°E`:'—';
+const km=(a,b)=>{const R=6371,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r;const h=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+
+/* ---------- land ---------- */
+const LAND=LANDRAW.map(r=>r.map(p=>[p[1],p[0]]));
+const MAIN=LAND.reduce((a,b)=>a.length>b.length?a:b);
+function coastPts(p,dist){
+  let runs=[],cur=[];
+  MAIN.forEach((q,i)=>{const ins=q[0]>=p.lat[0]&&q[0]<=p.lat[1]&&q[1]>=p.lon[0]&&q[1]<=p.lon[1];if(ins)cur.push(q);else if(cur.length){runs.push(cur);cur=[]}});
+  if(cur.length)runs.push(cur);
+  const seg=runs.reduce((a,b)=>a.length>b.length?a:b,[]);
+  if(seg.length<2)return null;
+  const b=p.brg*Math.PI/180;
+  const out=seg.map(q=>[q[0]+dist/111*Math.cos(b),q[1]+dist/(111*Math.cos(q[0]*Math.PI/180))*Math.sin(b)]);
+  return seg.concat(out.reverse());
+}
+const bboxPts=(a,b,c,d)=>[[a,c],[a,d],[b,d],[b,c]];
+function coastRun(a0,a1,o0,o1){let runs=[],cur=[];MAIN.forEach(q=>{const ins=q[0]>=a0&&q[0]<=a1&&q[1]>=o0&&q[1]<=o1;if(ins)cur.push(q);else if(cur.length){runs.push(cur);cur=[]}});if(cur.length)runs.push(cur);return runs.reduce((a,b)=>a.length>b.length?a:b,[])}
+function withSea(run,off){if(!run.length)return off;const e=run[run.length-1],d=(p)=>Math.hypot(p[0]-e[0],p[1]-e[1]);if(d(off[0])>d(off[off.length-1]))off=off.slice().reverse();return run.concat(off)}
+const NM=1.852;
+const ZCAT={coast:{n:'เขตทะเลชายฝั่ง',c:'var(--z-coast)',dash:'0'},park:{n:'อุทยานแห่งชาติทางทะเล',c:'var(--z-park)',dash:'0'},close:{n:'มาตรการปิดอ่าว (ฤดูสัตว์น้ำวางไข่)',c:'var(--z-close)',dash:'8 5'}};
+const PRESET_DEF=[
+ {id:'ZC-CHB',cat:'coast',short:'ชายฝั่งชลบุรี',name:'ทะเลชายฝั่ง ชลบุรี',note:'3 ไมล์ทะเลจากฝั่ง ตาม พ.ร.ก.การประมง พ.ศ. 2558',build:()=>coastPts(COAST[0],3*NM)},
+ {id:'ZC-RYG',cat:'coast',short:'ชายฝั่งระยอง',name:'ทะเลชายฝั่ง ระยอง',note:'3 ไมล์ทะเลจากฝั่ง ตาม พ.ร.ก.การประมง พ.ศ. 2558',build:()=>coastPts(COAST[1],3*NM)},
+ {id:'ZC-CTB',cat:'coast',short:'ชายฝั่งจันทบุรี',name:'ทะเลชายฝั่ง จันทบุรี',note:'3 ไมล์ทะเลจากฝั่ง ตาม พ.ร.ก.การประมง พ.ศ. 2558',build:()=>coastPts(COAST[2],3*NM)},
+ {id:'ZC-TRT',cat:'coast',short:'ชายฝั่งตราด',name:'ทะเลชายฝั่ง ตราด',note:'3 ไมล์ทะเลจากฝั่ง ตาม พ.ร.ก.การประมง พ.ศ. 2558',build:()=>coastPts(COAST[3],3*NM)},
+ {id:'ZP-SAMET',cat:'park',short:'อช.เสม็ด',name:'อช.เขาแหลมหญ้า–หมู่เกาะเสม็ด',note:'จ.ระยอง แนวปะการังและเขตอุทยาน',pts:[[12.63,101.37],[12.63,101.47],[12.56,101.53],[12.45,101.51],[12.44,101.41],[12.55,101.37]]},
+ {id:'ZP-CHANG',cat:'park',short:'อช.หมู่เกาะช้าง',name:'อช.หมู่เกาะช้าง',note:'จ.ตราด รวมเกาะช้าง เกาะหมาก เกาะกูด และเกาะบริวาร',pts:[[12.22,102.23],[12.2,102.41],[12.0,102.47],[11.83,102.62],[11.6,102.67],[11.54,102.53],[11.72,102.37],[11.95,102.2]]},
+ {id:'ZF-MID1',cat:'close',short:'ปิดอ่าวตอนกลาง',name:'ปิดอ่าวไทยตอนกลาง (ช่วงที่ 1)',note:'แหลมเขาม่องไล่ จ.ประจวบฯ ถึง อ.ดอนสัก จ.สุราษฎร์ฯ ประมาณ 26,400 ตร.กม.',period:[[2,15],[5,15]],build:()=>withSea(coastRun(9.3,11.87,99.0,100.0),[[11.87,100.62],[10.6,100.45],[9.42,100.1]])},
+ {id:'ZF-MID2',cat:'close',short:'ปิดอ่าวตอนกลาง + ต่อเนื่อง',name:'ปิดอ่าวไทยตอนกลางและเขตต่อเนื่อง (ช่วงที่ 2)',note:'แหลมเขาม่องไล่ ถึง อ.หัวหิน จ.ประจวบฯ',period:[[5,16],[6,14]],build:()=>withSea(coastRun(11.84,12.58,99.0,100.1),[[12.58,100.3],[11.86,100.62]])},
+ {id:'ZF-K1',cat:'close',short:'อ่าวรูปตัว ก ตะวันตก',name:'ปิดอ่าวไทยรูปตัว ก ฝั่งตะวันตก',note:'อ.หัวหิน ถึง อ.เมือง จ.สมุทรสาคร ประมาณ 2,350 ตร.กม.',period:[[6,15],[8,15]],build:()=>withSea(coastRun(12.57,13.52,99.8,100.3),[[13.44,100.36],[12.95,100.3],[12.57,100.2]])},
+ {id:'ZF-K2',cat:'close',short:'อ่าวรูปตัว ก ด้านเหนือ',name:'ปิดอ่าวไทยรูปตัว ก ด้านเหนือ',note:'สมุทรสาคร กทม. สมุทรปราการ ฉะเชิงเทรา ชลบุรี',period:[[8,1],[9,30]],build:()=>withSea(coastRun(13.15,13.8,100.2,101.0),[[13.33,100.28],[13.2,100.6],[13.12,100.86]])}];
+const PRESETS=PRESET_DEF.map(z=>({...z,pts:z.pts||z.build()||[]})).filter(z=>z.pts.length>2);
+const TH_M=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const periodTxt=p=>`${p[0][1]} ${TH_M[p[0][0]-1]} – ${p[1][1]} ${TH_M[p[1][0]-1]}`;
+
+/* ---------- saved UI state ---------- */
+let saved={areas:null,screen:{},insp:{},theme:null,pvis:null};
+try{Object.assign(saved,JSON.parse(localStorage.getItem('mm-ui-v1')||'{}'))}catch(e){}
+const persist=()=>{try{localStorage.setItem('mm-ui-v1',JSON.stringify(saved))}catch(e){}};
+if(!Array.isArray(saved.areas)){
+  saved.areas=[{id:'A-01',name:'อ่าวไทยฝั่งตะวันออก',kind:'bbox',pts:bboxPts(11.2,12.4,101.0,102.6),visible:true}];
+  const c=coastPts(COAST[1],20);if(c)saved.areas.push({id:'A-02',name:'ระยอง 20 km',kind:'coast',pts:c,visible:true});
+}
+if(!saved.pvis||typeof saved.pvis!=='object')saved.pvis={};
+const sc=id=>saved.screen[id]||(saved.screen[id]={state:'pending',star:false,patrol:'none'});
+if(saved.theme)document.documentElement.dataset.theme=saved.theme;
+
+/* ---------- app state ---------- */
+const S={data:{updatedAt:null,vessels:new Map(),alerts:[]},mode:'map',sel:null,selM:null,open:null,t:0,day:dayOf(Date.now()),win:[0,DAY],playing:false,speed:1,expanded:false,draw:null,preview:null,areaTab:'bbox',areaFilter:null,tab:'all',patrol:null};
+S.t=S.day+12*HOUR;
+const handlers={};
+const emit=(e,d)=>(handlers[e]||[]).forEach(f=>{try{f(d)}catch(err){console.error(err)}});
+
+/* ---------- data ---------- */
+function toMs(v){if(v==null||v==='')return null;if(typeof v==='number')return v<1e12?v*1000:v;const d=Date.parse(v);return isNaN(d)?null:d}
+function pos(p){if(!p)return null;if(Array.isArray(p))return [+p[0],+p[1]];if(p.lat!=null)return [+p.lat,+(p.lon??p.lng)];return null}
+function lvl(x){x=String(x||'').toLowerCase();if(/high|red|แดง|crit/.test(x))return'high';if(/med|orange|amber|ส้ม/.test(x))return'medium';if(/low|green|เขียว/.test(x))return'low';return'info'}
+function brg(a,b){return(Math.atan2((b.lon-a.lon)*KX,b.lat-a.lat)*180/Math.PI+360)%360}
+function posAt(v,t){
+  const tr=v.track;if(!tr.length||t<tr[0].t)return null;
+  const n=tr.length-1;if(t>=tr[n].t)return [tr[n].lat,tr[n].lon,n?brg(tr[n-1],tr[n]):0,true];
+  let lo=0,hi=n;while(hi-lo>1){const m=(lo+hi)>>1;if(tr[m].t<=t)lo=m;else hi=m}
+  const a=tr[lo],b=tr[hi],f=(t-a.t)/((b.t-a.t)||1);
+  return [a.lat+(b.lat-a.lat)*f,a.lon+(b.lon-a.lon)*f,brg(a,b),false];
+}
+function normalize(d){
+  d=d||{};const vessels=new Map();
+  for(const v of d.vessels||[]){
+    const mmsi=String(v.mmsi??v.id??'');if(!mmsi)continue;
+    const track=(v.track||[]).map(p=>({t:toMs(p.t??p.time),lat:+p.lat,lon:+(p.lon??p.lng)})).filter(p=>p.t&&isFinite(p.lat)&&isFinite(p.lon)).sort((a,b)=>a.t-b.t);
+    vessels.set(mmsi,{mmsi,name:v.name||'',type:v.type||v.vesselType||'',track,level:null});
+  }
+  const alerts=(d.alerts||[]).map((a,i)=>{
+    const mmsi=String(a.mmsi??a.vessel??'');const v=vessels.get(mmsi);
+    const start=toMs(a.start??a.eventStart),end=toMs(a.end??a.eventEnd);
+    const last=v&&v.track.length?v.track[v.track.length-1]:null;
+    const ep=pos(a.eventPos)||(v&&start?posAt(v,start):null);
+    return {id:String(a.id??a.alertId??('AL-'+(i+1))),mmsi,level:lvl(a.level),title:a.title||a.message||'',start,end,area:a.area||'',
+      eventPos:ep?[ep[0],ep[1]]:null,lastPos:pos(a.lastPos)||(last?[last.lat,last.lon]:null),vesselType:a.vesselType||(v&&v.type)||'',
+      status:String(a.status||'unknown').toLowerCase(),verdict:a.verdict||'',lastAis:toMs(a.lastAis)||(last?last.t:null),time:toMs(a.time)||start||toMs(a.lastAis)};
+  });
+  for(const a of alerts){
+    if(a.mmsi&&!vessels.has(a.mmsi))vessels.set(a.mmsi,{mmsi:a.mmsi,name:'',type:a.vesselType,track:[],level:null});
+    const v=vessels.get(a.mmsi);if(v&&(!v.level||LVORD[a.level]<LVORD[v.level]))v.level=a.level;
+  }
+  const any=alerts.length||vessels.size;
+  return {updatedAt:toMs(d.updatedAt)||(any?Date.now():null),vessels,alerts};
+}
+function load(d){
+  S.data=normalize(d);S.sel=S.selM=S.open=null;
+  if(S.data.updatedAt){S.day=dayOf(S.data.updatedAt);S.t=S.data.updatedAt}
+  S.win=[0,DAY];S.mode=S.mode==='patrol'?'map':S.mode;
+  fillDate();renderAll();emit('loaded',{alerts:S.data.alerts.length,vessels:S.data.vessels.size});
+}
+const byId=id=>S.data.alerts.find(a=>a.id===id);
+const ago=ms=>{if(ms==null)return'—';const m=Math.max(0,Math.round(((S.data.updatedAt||Date.now())-ms)/MIN));if(m<60)return m+' นาที';if(m<1440)return Math.floor(m/60)+' ชม.'+(m%60?' '+m%60+' นาที':'');return Math.floor(m/1440)+' วัน'};
+const range=a=>a.start?`${hm(a.start)}–${a.end?hm(a.end):'ปัจจุบัน'} น.`:'—';
+
+/* ---------- sample data (for preview only) ---------- */
+function pip(p,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[0]>p[0])!==(b[0]>p[0])&&p[1]<(b[1]-a[1])*(p[0]-a[0])/(b[0]-a[0])+a[1])c=!c}return c}
+function liveOn(z,dayMs){if(!z.period)return false;const d=new Date(dayMs+OFF),v=(d.getUTCMonth()+1)*100+d.getUTCDate();return v>=z.period[0][0]*100+z.period[0][1]&&v<=z.period[1][0]*100+z.period[1][1]}
+function seaPt(i,key,val,dist){const c=COAST[i];let best=null,bd=1e9;for(const q of MAIN){if(q[0]<c.lat[0]||q[0]>c.lat[1]||q[1]<c.lon[0]||q[1]>c.lon[1])continue;const d=Math.abs(q[key==='lat'?0:1]-val);if(d<bd){bd=d;best=q}}const b=c.brg*Math.PI/180;return [best[0]+dist/111*Math.cos(b),best[1]+dist/(111*Math.cos(best[0]*Math.PI/180))*Math.sin(b)]}
+function sampleData(){
+  const day=Date.UTC(2026,8,15)-OFF;let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+  const iso=m=>new Date(day+m*MIN).toISOString();
+  const T=(h,m)=>h*60+m;
+  const zig=(a,b,t0,t1,n,amp)=>{const o=[];const dx=b[1]-a[1],dy=b[0]-a[0],L=Math.hypot(dx,dy)||1;for(let i=1;i<=n;i++){const f=i/n,s=(i%2?1:-1)*amp*(i<n?1:0);o.push([a[0]+dy*f+(dx/L)*s,a[1]+dx*f-(dy/L)*s,t0+(t1-t0)*f])}return o};
+  const track=wps=>{const o=[];for(let i=0;i<wps.length-1;i++){const a=wps[i],b=wps[i+1];for(let m=a[2];m<b[2];m+=2){const f=(m-a[2])/(b[2]-a[2]);o.push({t:iso(m),lat:+(a[0]+(b[0]-a[0])*f+(rnd()-.5)*.0015).toFixed(5),lon:+(a[1]+(b[1]-a[1])*f+(rnd()-.5)*.0015).toFixed(5)})}}const z=wps[wps.length-1];o.push({t:iso(z[2]),lat:+z[0].toFixed(5),lon:+z[1].toFixed(5)});return o};
+  const off=(p,dlat,dlon)=>[p[0]+dlat,p[1]+dlon];
+  const pRYG=seaPt(1,'lon',101.66,2.6),pCHB=seaPt(0,'lat',13.0,2.4),pCTB=seaPt(2,'lon',101.98,2.4);
+  /* gear: com = ประมงพาณิชย์, small = ประมงพื้นบ้าน, none = ไม่ใช่เรือประมง */
+  const V=[
+    {m:'663103000',type:'ประมงพาณิชย์ อวนลาก (Trawler)',gear:'com',from:[12.3,101.9,T(10,0)],fish:[pRYG,seaPt(1,'lon',101.73,2.8),T(12,20),T(14,30),12,.004]},
+    {m:'663103013',type:'ประมงพาณิชย์ อวนลาก (Trawler)',gear:'com',from:[11.45,102.0,T(10,0)],fish:[[11.905,102.385],[11.86,102.45],T(12,10),T(14,30),12,.008]},
+    {m:'663103021',type:'ประมงพาณิชย์ อวนล้อม (Purse seine)',gear:'com',from:[12.1,101.75,T(10,20)],fish:[[12.468,101.537],[12.495,101.530],T(12,40),T(14,30),8,.003]},
+    {m:'663103015',type:'ประมงพาณิชย์ อวนลาก (Trawler)',gear:'com',from:[11.3,101.2,T(10,0)],fish:[[11.70,101.45],[11.74,101.53],T(12,0),T(14,30),10,.01]},
+    {m:'663103017',type:'ประมงพื้นบ้าน อวนลอย',gear:'small',from:[off(pCTB,.02,.02)[0],off(pCTB,.02,.02)[1],T(11,0)],fish:[pCTB,off(pCTB,-.004,.03),T(11,40),T(14,20),6,.003]},
+    {m:'663105501',type:'ประมงพาณิชย์ อวนลาก (Trawler)',gear:'com',from:[12.95,100.45,T(10,0)],fish:[[13.40,100.50],[13.36,100.62],T(12,0),T(14,30),12,.008]},
+    {m:'663105502',type:'ประมงพาณิชย์ อวนล้อม (Purse seine)',gear:'com',from:[12.9,100.9,T(10,30)],fish:[[13.30,100.75],[13.27,100.80],T(12,30),T(14,30),8,.005]},
+    {m:'663105503',type:'ประมงพาณิชย์ อวนลาก (Trawler)',gear:'com',from:[12.6,100.5,T(10,0)],fish:[[13.0,100.58],[12.95,100.66],T(12,0),T(14,30),10,.008]},
+    {m:'663105504',type:'ประมงพาณิชย์ อวนลาก (Trawler)',gear:'com',from:[12.7,100.45,T(10,0)],fish:[[13.12,100.18],[13.06,100.23],T(11,50),T(14,30),10,.007]},
+    {m:'663106601',type:'ประมงพาณิชย์ อวนลาก (Trawler)',gear:'com',from:[12.75,100.7,T(10,30)],fish:[pCHB,off(pCHB,.05,-.005),T(12,10),T(14,30),10,.004]},
+    {m:'663107701',type:'ประมงพาณิชย์ อวนลาก (Trawler)',gear:'com',from:[10.2,100.1,T(10,0)],fish:[[10.65,99.55],[10.55,99.66],T(11,40),T(14,30),12,.01]},
+    {m:'663107702',type:'ประมงพาณิชย์ อวนล้อม (Purse seine)',gear:'com',gap:true,wps:[[11.2,100.2,T(9,30)],[11.5,99.85,T(11,10)]]},
+    {m:'663103011',type:'ไม่ทราบ',gear:'none',gap:true,wps:[[12.22,101.02,T(9,30)],[11.98,101.22,T(11,20)]]},
+    {m:'567001234',type:'เรือสินค้า (Cargo)',gear:'none',wps:[[11.3,100.95,T(10,0)],[12.2,100.88,T(12,10)],[13.05,100.83,T(14,30)]]},
+    {m:'563004455',type:'เรือบรรทุกน้ำมัน (Tanker)',gear:'none',wps:[[11.8,100.3,T(10,0)],[12.5,100.55,T(12,15)],[12.98,100.76,T(14,30)]]},
+    {m:'574112908',type:'เรือสินค้า (Cargo)',gear:'none',wps:[[11.0,102.25,T(10,0)],[11.6,101.8,T(12,10)],[12.3,101.25,T(14,30)]]},
+    {m:'567009911',type:'เรือโดยสาร บ้านเพ–เกาะเสม็ด',gear:'none',wps:[[12.618,101.44,T(10,0)],[12.575,101.457,T(10,40)],[12.618,101.44,T(11,30)],[12.575,101.457,T(12,10)],[12.618,101.44,T(13,0)],[12.575,101.457,T(13,40)],[12.618,101.44,T(14,30)]]},
+    {m:'567008822',type:'เรือโดยสาร แหลมงอบ–เกาะช้าง',gear:'none',wps:[[12.16,102.39,T(10,0)],[12.1,102.355,T(10,45)],[12.16,102.39,T(11,40)],[12.1,102.355,T(12,30)],[12.16,102.39,T(13,30)],[12.1,102.355,T(14,30)]]},
+    {m:'533201177',type:'เรือสินค้า (Cargo)',gear:'none',wps:[[9.6,100.5,T(10,0)],[10.8,100.4,T(12,20)],[12.0,100.35,T(14,30)]]}];
+  const zones=PRESETS,areas=saved.areas;
+  const near=(p,poly,km)=>{for(let k=0;k<8;k++){const a=k*Math.PI/4;if(pip([p[0]+km/111*Math.cos(a),p[1]+km/111*Math.sin(a)],poly))return true}return false};
+  const vessels=[],alerts=[];let n=101;
+  for(const v of V){
+    let wps,fishSeg=null;
+    if(v.fish){const [a,b,t0,t1,cnt,amp]=v.fish;wps=[v.from,[a[0],a[1],t0],...zig(a,b,t0,t1,cnt,amp)];fishSeg=[a,b,t0,t1]}else wps=v.wps;
+    const tr=track(wps);vessels.push({mmsi:v.m,type:v.type,track:tr});
+    const lastT=wps[wps.length-1][2];
+    if(v.gap){alerts.push({id:'AL-'+(n++),mmsi:v.m,level:v.gear==='com'?'medium':'info',verdict:'ตรวจสอบ',title:v.gear==='com'?'AIS ขาดหายระหว่างอยู่ในพื้นที่ทำประมง':'ไม่มีข้อมูล AIS ใหม่เกิน 3 ชั่วโมง',start:iso(lastT),end:null,area:'',status:'unknown',vesselType:v.type});continue}
+    if(!fishSeg)continue;
+    const c=[(fishSeg[0][0]+fishSeg[1][0])/2,(fishSeg[0][1]+fishSeg[1][1])/2];
+    const inZ=zones.filter(z=>pip(c,z.pts));const park=inZ.find(z=>z.cat==='park'),closeLive=inZ.find(z=>z.cat==='close'&&liveOn(z,day)),closeOff=inZ.find(z=>z.cat==='close'&&!liveOn(z,day)),coast=inZ.find(z=>z.cat==='coast');
+    const ua=areas.find(a=>pip(c,a.pts));
+    let level,verdict,title,area;
+    if(park){level='high';verdict='ผิด';title=`ทำประมงในเขต${park.name}`;area=park.id}
+    else if(closeLive){level='high';verdict='ผิด';title=`ทำประมงในเขต${closeLive.name} ระหว่างช่วงปิด (${periodTxt(closeLive.period)})`;area=closeLive.id}
+    else if(coast&&v.gear==='com'){level='high';verdict='ผิด';title=`เรือประมงพาณิชย์ทำประมงใน${coast.name} (ห้ามภายใน 3 ไมล์ทะเล)`;area=coast.id}
+    else if(coast){level='low';verdict='ถูก';title=`ประมงพื้นบ้านใน${coast.name} (ทำได้)`;area=coast.id}
+    else{const nearPark=zones.find(z=>z.cat==='park'&&near(c,z.pts,3));
+      if(nearPark){level='medium';verdict='ตรวจสอบ';title=`ทำประมงห่างเขต${nearPark.name} ไม่ถึง 3 กม.`;area=nearPark.id}
+      else if(closeOff){level='low';verdict='ถูก';title=`ทำประมงในเขต${closeOff.name} นอกช่วงเวลาปิด (ทำได้)`;area=closeOff.id}
+      else{level='low';verdict='ถูก';title='ทำประมงนอกเขตควบคุม (ปกติ)';area=ua?ua.id:''}}
+    alerts.push({id:'AL-'+(n++),mmsi:v.m,level,verdict,title,start:iso(fishSeg[2]),end:iso(fishSeg[3]),area,status:'active',vesselType:v.type});
+  }
+  return {updatedAt:iso(T(14,32)),vessels,alerts};
+}
+function loadDemo(){
+  load(sampleData());
+  S.t=S.day+(11*60+40)*MIN;S.speed=2;
+  document.querySelectorAll('#speeds button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.s==='2'));
+  const pts=[];for(const v of S.data.vessels.values())for(const p of v.track)pts.push([p.lat,p.lon]);
+  fitPts(pts,.06);
+  if(!S.playing){S.playing=true;last=0;requestAnimationFrame(loop)}
+  renderAll();
+  toast('แสดงข้อมูลตัวอย่าง (ไม่ใช่ผลจริง) กำลังเล่น Timeline ให้เห็นเรือวิ่ง');
+}
+
+/* ---------- map ---------- */
+const mapEl=$('#map'),svg=$('#mapsvg'),ov=$('#mapov');
+let W=0,H=0,hits=[];const V={cx:0,cy:0,z:1,init:false};
+const mx=lon=>(lon+180)/360, my=lat=>{const r=lat*Math.PI/180;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2};
+const ilat=y=>Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI;
+const P=(lat,lon)=>[(mx(lon)-V.cx)*V.z+W/2,(my(lat)-V.cy)*V.z+H/2];
+const U=(x,y)=>[ilat((y-H/2)/V.z+V.cy),((x-W/2)/V.z+V.cx)*360-180];
+const ZMIN=4000,ZMAX=2e7,DPX=()=>V.z/360;
+const path=(pts,close)=>pts.map((p,i)=>{const q=P(p[0],p[1]);return(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)}).join('')+(close?'Z':'');
+function fitPts(pts,padf=.18){
+  if(!pts.length||!W)return;
+  let a=90,b=-90,c=180,d=-180;for(const p of pts){a=Math.min(a,p[0]);b=Math.max(b,p[0]);c=Math.min(c,p[1]);d=Math.max(d,p[1])}
+  if(b-a<.05){a-=.05;b+=.05}if(d-c<.05){c-=.05;d+=.05}
+  V.cx=(mx(c)+mx(d))/2;V.cy=(my(a)+my(b))/2;V.z=Math.min(W/(mx(d)-mx(c)),H/(my(a)-my(b)))*(1-padf);V.z=Math.max(ZMIN,Math.min(V.z,ZMAX));
+}
+function fitDefault(){const pts=saved.areas.filter(a=>a.visible).flatMap(a=>a.pts);fitPts(pts.length?pts:bboxPts(11,13,100.6,102.9),.3)}
+const pOn=z=>saved.pvis[z.id]!==false;
+function zoneLive(z){if(!z.period)return false;const d=new Date(S.day+OFF),v=(d.getUTCMonth()+1)*100+d.getUTCDate(),a=z.period[0][0]*100+z.period[0][1],b=z.period[1][0]*100+z.period[1][1];return v>=a&&v<=b}
+function zoneLabelPt(pts){let la=0,lo=0;for(const p of pts){la+=p[0];lo+=p[1]}return [la/pts.length,lo/pts.length]}
+function zoomAt(x,y,f){const [la,lo]=U(x,y);V.z=Math.max(ZMIN,Math.min(V.z*f,ZMAX));const q=P(la,lo);V.cx+=(q[0]-x)/V.z;V.cy+=(q[1]-y)/V.z;drawMap()}
+/* ---------- base map tiles (Esri) ---------- */
+const TILE_SETS={ocean:{n:'แผนที่ทะเล',base:'https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}',ref:'https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}',max:13},
+ street:{n:'แผนที่ถนน',base:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',max:18},
+ sat:{n:'ภาพดาวเทียม',base:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',ref:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',max:18},
+ none:{n:'เส้นชายฝั่ง (ออฟไลน์)'}};
+let TILES=saved.tiles&&TILE_SETS[saved.tiles]?saved.tiles:'ocean';
+if(TILES==='none')TILES=null;
+const tileImgs=new Map();let tileKey='';
+function drawTiles(){
+  const el=$('#tiles');
+  const key=[TILES,V.cx,V.cy,V.z,W,H].join('|');if(key===tileKey)return;tileKey=key;
+  if(!TILES){el.innerHTML='';tileImgs.clear();return}
+  const T=TILE_SETS[TILES];let z=Math.round(Math.log2(V.z/256));z=Math.max(1,Math.min(z,T.max));
+  const n=2**z,ts=V.z/n,x0=Math.floor((V.cx-W/2/V.z)*n),x1=Math.floor((V.cx+W/2/V.z)*n),y0=Math.max(0,Math.floor((V.cy-H/2/V.z)*n)),y1=Math.min(n-1,Math.floor((V.cy+H/2/V.z)*n));
+  const need=new Set();
+  [T.base,T.ref].filter(Boolean).forEach((url,li)=>{for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
+    const wx=((tx%n)+n)%n,k=`${TILES}/${li}/${z}/${ty}/${tx}`;need.add(k);let im=tileImgs.get(k);
+    if(!im){im=new Image();im.alt='';im.draggable=false;im.style.zIndex=li;im.onerror=()=>{im.style.visibility='hidden'};im.src=url.replace('{z}',z).replace('{y}',ty).replace('{x}',wx);el.appendChild(im);tileImgs.set(k,im)}
+    const L=(tx/n-V.cx)*V.z+W/2,Tp=(ty/n-V.cy)*V.z+H/2;im.style.left=L.toFixed(1)+'px';im.style.top=Tp.toFixed(1)+'px';im.style.width=im.style.height=(ts+.6).toFixed(1)+'px';}});
+  for(const [k,im] of tileImgs)if(!need.has(k)){im.remove();tileImgs.delete(k)}
+}
+function drawMap(){
+  if(!W)return;let s='';
+  const [latT,lonL]=U(0,0),[latB,lonR]=U(W,H);
+  let st=2;for(const x of [2,1,.5,.25,.1,.05,.02,.01])if(x*DPX()>=120)st=x;
+  const dec=st>=1?0:st>=.1?1:2;let g='',lab='';
+  for(let k=Math.ceil(lonL/st);k*st<=lonR;k++){const x=P(0,k*st)[0];g+=`M${x.toFixed(1)} 0V${H}`;lab+=`<text class="gl" x="${(x+4).toFixed(1)}" y="${H-8}">${(k*st).toFixed(dec)}°E</text>`}
+  for(let k=Math.ceil(latB/st);k*st<=latT;k++){const y=P(k*st,0)[1];g+=`M0 ${y.toFixed(1)}H${W}`;lab+=`<text class="gl" x="8" y="${(y-5).toFixed(1)}">${(k*st).toFixed(dec)}°N</text>`}
+  s+=`<path d="${g}" stroke="var(--grid)" stroke-opacity="${TILES?.35:1}" fill="none"/>`;
+  $('#basesvg').innerHTML=`<rect width="${W}" height="${H}" fill="var(--sea)"/><path d="${LAND.map(r=>path(r,true)).join('')}" fill="var(--land)" stroke="var(--coast)" stroke-width="1.1" stroke-linejoin="round"/>`;
+  s+=lab;
+  const patrol=S.mode==='patrol'?byId(S.patrol):null;
+  if(!patrol)for(const z of PRESETS){
+    if(!pOn(z))continue;const C=ZCAT[z.cat],live=zoneLive(z);
+    const op=z.cat==='close'?(live?.16:.05):.09;
+    s+=`<path d="${path(z.pts,true)}" fill="${C.c}" fill-opacity="${op}" stroke="${C.c}" stroke-width="${live?2.2:1.3}" stroke-dasharray="${C.dash}" stroke-linejoin="round"/>`;
+  }
+  if(!patrol)for(const z of PRESETS){
+    if(!pOn(z)||DPX()<220)continue;const q=P(...zoneLabelPt(z.pts));
+    if(q[0]<0||q[1]<0||q[0]>W||q[1]>H)continue;
+    s+=`<text x="${q[0].toFixed(1)}" y="${q[1].toFixed(1)}" text-anchor="middle" style="font-size:12px;font-weight:600;fill:${ZCAT[z.cat].c}">${esc(z.short)}${zoneLive(z)?' (มีผล)':''}</text>`;
+  }
+  for(const a of saved.areas){
+    if(!a.visible)continue;if(patrol&&patrol.area&&a.id!==patrol.area)continue;
+    const on=!S.areaFilter||S.areaFilter===a.id;
+    s+=`<path d="${path(a.pts,true)}" fill="var(--area)" fill-opacity="${on?.07:.03}" stroke="var(--area)" stroke-width="${on?1.6:1}" stroke-dasharray="7 5" stroke-opacity="${on?1:.45}"/>`;
+    let tl=a.pts[0];for(const p of a.pts)if(p[0]>tl[0]||(p[0]===tl[0]&&p[1]<tl[1]))tl=p;
+    const q=P(tl[0],tl[1]);s+=`<text class="al" x="${(q[0]+6).toFixed(1)}" y="${(q[1]+16).toFixed(1)}">${patrol?'เขต ':''}${esc(a.id)}</text>`;
+  }
+  if(S.preview)s+=`<path d="${path(S.preview,true)}" fill="var(--draw)" fill-opacity=".08" stroke="var(--draw)" stroke-width="1.6" stroke-dasharray="4 4"/>`;
+  if(S.draw&&S.draw.pts.length){
+    const d=S.draw;s+=`<path d="${path(d.pts,d.done)}" fill="${d.done?'var(--draw)':'none'}" fill-opacity=".08" stroke="var(--draw)" stroke-width="1.8" stroke-dasharray="${d.done?'6 4':'0'}"/>`;
+    d.pts.forEach((p,i)=>{const q=P(p[0],p[1]);s+=`<circle cx="${q[0]}" cy="${q[1]}" r="${i?4:6}" fill="var(--panel)" stroke="var(--draw)" stroke-width="2"/>`});
+  }
+  hits=[];ov.innerHTML='';
+  const list=patrol?[S.data.vessels.get(patrol.mmsi)].filter(Boolean):[...S.data.vessels.values()];
+  for(const v of list){
+    const col=v.level?LV[v.level].c:'var(--in)',sel=S.selM===v.mmsi;
+    if(sel&&v.track.length){
+      const past=v.track.filter(p=>p.t<=S.t).map(p=>[p.lat,p.lon]);const cur=posAt(v,S.t);if(cur&&!cur[3])past.push([cur[0],cur[1]]);
+      if(past.length>1)s+=`<path d="${path(past)}" fill="none" stroke="${col}" stroke-width="2" stroke-opacity=".75" stroke-linejoin="round"/>`;
+      for(const a of S.data.alerts){if(a.mmsi!==v.mmsi||!a.start)continue;const ev=v.track.filter(p=>p.t>=a.start&&p.t<=Math.min(a.end||S.t,S.t)).map(p=>[p.lat,p.lon]);if(ev.length>1)s+=`<path d="${path(ev)}" fill="none" stroke="${LV[a.level].c}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`}
+    }
+    const p=posAt(v,S.t);if(!p)continue;
+    const [x,y]=P(p[0],p[1]);if(x<-30||y<-30||x>W+30||y>H+30)continue;
+    hits.push({x,y,m:v.mmsi});
+    const stale=p[3]&&(S.t-v.track[v.track.length-1].t)>20*MIN;
+    s+=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" opacity="${stale?.5:1}">`;
+    if(sel)s+=`<circle r="13" fill="none" stroke="${col}" stroke-width="2"/>`;
+    if(!stale)s+=`<path d="M0 -15L4 -8H-4Z" fill="${col}" transform="rotate(${p[2].toFixed(0)})"/>`;
+    s+=`<circle r="6.5" fill="var(--panel)" stroke="${col}" stroke-width="${v.level?3:2}"/></g>`;
+    if(v.level||DPX()>700||sel)s+=`<text class="vl" x="${(x+12).toFixed(1)}" y="${(y-8).toFixed(1)}">${esc(v.mmsi)}</text>`;
+  }
+  const sa=S.sel&&byId(S.sel);
+  if(sa&&sa.eventPos){
+    const e=P(sa.eventPos[0],sa.eventPos[1]),c=LV[sa.level].c;
+    if(patrol&&sa.lastPos){
+      const l=P(sa.lastPos[0],sa.lastPos[1]);
+      s+=`<path d="M${e[0]} ${e[1]}L${l[0]} ${l[1]}" stroke="var(--ink)" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+      s+=`<circle cx="${l[0]}" cy="${l[1]}" r="7" fill="var(--pri)" stroke="var(--panel)" stroke-width="2"/>`;
+      callout(l[0]+14,l[1]+6,`<b>ตำแหน่งล่าสุด</b>${fmtPos(sa.lastPos)}`);
+      callout((e[0]+l[0])/2+14,(e[1]+l[1])/2-38,`เคลื่อนจากจุดเกิดเหตุประมาณ <b style="display:inline">${km(sa.eventPos,sa.lastPos).toFixed(1)} กม.</b>`);
+      callout(e[0]-14,e[1]-66,`<b>ตำแหน่งขณะเกิดเหตุ</b>${fmtPos(sa.eventPos)}`,true);
+    }
+    s+=`<g transform="translate(${e[0].toFixed(1)} ${e[1].toFixed(1)})"><circle r="11" fill="${c}" fill-opacity=".15" stroke="${c}" stroke-width="2"/><text y="4.5" text-anchor="middle" style="font-size:13px;font-weight:700;fill:${c};stroke:none">!</text></g>`;
+  }
+  svg.innerHTML=s;
+  const pxkm=V.z/(40075*Math.cos(U(W/2,H/2)[0]*Math.PI/180));let kmv=1;for(const k of [1,2,5,10,20,50,100,200])if(k*pxkm<=130)kmv=k;
+  $('#scale').innerHTML=`<i style="width:${(kmv*pxkm).toFixed(0)}px"></i>${kmv} km`;
+  drawTiles();
+}
+function callout(x,y,html,left){
+  const d=document.createElement('div');d.className='callout';d.innerHTML=html;ov.appendChild(d);
+  const w=d.offsetWidth,h=d.offsetHeight;let X=left?x-w:x,Y=y;X=Math.max(6,Math.min(X,W-w-6));Y=Math.max(6,Math.min(Y,H-h-6));d.style.left=X+'px';d.style.top=Y+'px';
+}
+new ResizeObserver(()=>{W=mapEl.clientWidth;H=mapEl.clientHeight;if(W&&!V.init){V.init=true;fitDefault()}drawMap()}).observe(mapEl);
+let drag=null;
+svg.addEventListener('pointerdown',e=>{if(e.button!==0)return;svg.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,cx:V.cx,cy:V.cy,moved:false}});
+svg.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;if(drag.moved){V.cx=drag.cx-dx/V.z;V.cy=drag.cy-dy/V.z;drawMap()}});
+svg.addEventListener('pointerup',e=>{if(drag&&!drag.moved){const r=svg.getBoundingClientRect();clickMap(e.clientX-r.left,e.clientY-r.top)}drag=null});
+svg.addEventListener('pointercancel',()=>{drag=null});
+svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect();zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(-e.deltaY*.0015))},{passive:false});
+svg.addEventListener('dblclick',e=>{if(S.draw&&!S.draw.done){e.preventDefault();finishDraw()}});
+$('#zIn').onclick=()=>zoomAt(W/2,H/2,1.5);$('#zOut').onclick=()=>zoomAt(W/2,H/2,1/1.5);
+$('#zFit').onclick=()=>{const a=S.mode==='patrol'&&byId(S.patrol);if(a)fitPatrol(a);else if(S.areaFilter){const ar=saved.areas.find(x=>x.id===S.areaFilter);fitPts(ar?ar.pts:[])}else fitDefault();drawMap()};
+{const ls=$('#layerSel');ls.innerHTML=Object.entries(TILE_SETS).map(([k,v])=>`<option value="${k}"${(TILES||'none')===k?' selected':''}>${v.n}</option>`).join('');
+ ls.onchange=()=>{TILES=ls.value==='none'?null:ls.value;saved.tiles=ls.value;persist();$('.attrib').hidden=!TILES;drawMap()};$('.attrib').hidden=!TILES;}
+function clickMap(x,y){
+  if(S.draw&&!S.draw.done){
+    const d=S.draw;if(d.pts.length>2){const f=P(d.pts[0][0],d.pts[0][1]);if(Math.hypot(f[0]-x,f[1]-y)<12){finishDraw();return}}
+    const p=U(x,y);const l=d.pts[d.pts.length-1];if(l){const q=P(l[0],l[1]);if(Math.hypot(q[0]-x,q[1]-y)<4)return}
+    d.pts.push([+p[0].toFixed(4),+p[1].toFixed(4)]);drawStat();drawMap();return;
+  }
+  if(S.mode==='patrol')return;
+  let best=null,bd=16;for(const h of hits){const d=Math.hypot(h.x-x,h.y-y);if(d<bd){bd=d;best=h}}
+  if(best){const a=ordered(S.data.alerts.filter(a=>a.mmsi===best.m))[0];if(a)setSel(a,false);else{S.sel=null;S.selM=best.m;renderAll()}}
+  else if(S.sel||S.selM){S.sel=S.selM=null;renderAll()}
+}
+
+/* ---------- selection & screening ---------- */
+function ordered(list){const rk={inspect:0,pending:1,pass:2};return list.slice().sort((a,b)=>{const A=sc(a.id),B=sc(b.id);return(B.star-A.star)||(rk[A.state]-rk[B.state])||(LVORD[a.level]-LVORD[b.level])||((b.time||0)-(a.time||0))})}
+function setSel(a,pan=true){
+  S.sel=a.id;S.selM=a.mmsi;const v=S.data.vessels.get(a.mmsi);
+  if(v&&!posAt(v,S.t)){const t=a.start||(v.track[0]&&v.track[0].t);if(t)setDayTime(t)}
+  if(pan&&W){const p=v&&posAt(v,S.t);const q=p||a.eventPos;if(q){const [x,y]=P(q[0],q[1]);if(x<40||y<40||x>W-40||y>H-40){V.cx=mx(q[1]);V.cy=my(q[0])}}}
+  renderAll();
+}
+let undoFn=null,toastT=0;
+function toast(msg,undo){$('#toastMsg').textContent=msg;undoFn=undo||null;$('#toastUndo').hidden=!undo;$('#toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('#toast').hidden=true},5000)}
+$('#toastUndo').onclick=()=>{if(undoFn)undoFn();$('#toast').hidden=true};
+function setScreen(id,state){
+  const s=sc(id),prev=s.state;if(prev===state)return;s.state=state;persist();
+  const a=byId(id);emit('screening',{alertId:id,mmsi:a&&a.mmsi,state});renderAll();
+  toast(`${a?a.mmsi:id}: ${state==='inspect'?'ส่งไปตรวจแล้ว':state==='pass'?'คัดกรองว่าผ่าน ไม่ต้องตรวจ':'ยกเลิกการคัดกรอง'}`,()=>{s.state=prev;persist();emit('screening',{alertId:id,mmsi:a&&a.mmsi,state:prev});renderAll()});
+}
+function toggleStar(id){const s=sc(id);s.star=!s.star;persist();emit('star',{alertId:id,star:s.star});renderAll()}
+
+/* ---------- right panel ---------- */
+const emptyModel=()=>`<div class="empty">${I.radar}<b>ยังไม่มีผลจากโมเดล</b><p>เมื่อระบบตรวจจับส่งผลเข้ามา รายการเรือที่ต้องคัดกรองจะแสดงที่นี่ เรียงตามระดับการแจ้งเตือน</p><button class="btn" data-act="demo">ดูตัวอย่างข้อมูล</button><br><button class="link" data-act="help">วิธีส่งผลเข้าหน้านี้</button></div>`;
+const details=a=>`<p style="margin:6px 0 2px;font-size:13.5px">${esc(a.title)}</p><dl class="det"><dt>สถานะเหตุการณ์ล่าสุด</dt><dd>${STATUS[a.status]||esc(a.status)}</dd><dt>ช่วงเวลาเกิดเหตุ</dt><dd>${range(a)}</dd><dt>พื้นที่ที่เกี่ยวข้อง</dt><dd>${esc(a.area||'—')}</dd><dt>ตำแหน่งขณะเกิดเหตุ</dt><dd>${fmtPos(a.eventPos)}</dd><dt>ตำแหน่งล่าสุด</dt><dd>${fmtPos(a.lastPos)}</dd><dt>ประเภทเรือ</dt><dd>${esc(a.vesselType||'—')}</dd>${a.verdict?`<dt>ผลการประเมิน</dt><dd>${vbadge(a)}</dd>`:''}<dt>AIS ล่าสุด</dt><dd>${a.lastAis?hm(a.lastAis)+' น. ('+ago(a.lastAis)+')':'—'}</dd></dl>`;
+const vbadge=a=>a.verdict?`<span class="vb vb-${a.verdict==='ผิด'?'no':a.verdict==='ถูก'?'ok':'chk'}">${esc(a.verdict)}</span>`:'';
+function card(a,mode){
+  const s=sc(a.id),open=S.open===a.id&&mode!=='patrol';
+  const icon=a.level==='high'?I.warn:a.level==='medium'?I.alert:'';
+  const badge=s.state==='pending'?'':`<span class="badge ${s.state}">${s.state==='inspect'?'ส่งตรวจ':'ผ่าน'}</span>`;
+  const star=mode==='patrol'?'':`<button class="star${s.star?' on':''}" data-act="star" aria-pressed="${s.star}" aria-label="ติดดาว">${I.star}</button>`;
+  const body=open?details(a):`<ul class="facts"><li>${esc(a.title||'—')}</li>${a.start?`<li>ช่วงเหตุ ${range(a)}</li>`:''}<li>AIS ล่าสุดเมื่อ ${ago(a.lastAis)}</li></ul>`;
+  const acts=mode==='patrol'?`<button class="btn sm wide" data-act="patrol">ดูแผนที่ประกอบการลาดตระเวนของเรือ</button>`
+    :open?`<button class="btn sm" data-act="inspect">ส่งไปตรวจ</button><button class="btn sm" data-act="pass">ผ่าน</button>${s.state!=='pending'?'<button class="btn sm" data-act="reset">ยกเลิก</button>':''}<button class="btn sm ghost" data-act="close">ย่อ</button>`
+    :`<button class="btn sm wide" data-act="detail">ดูรายละเอียด</button>`;
+  const sel=mode==='patrol'?S.patrol===a.id:S.sel===a.id;
+  return `<article class="card lv-${a.level}${sel?' sel':''}${s.state==='pass'?' passed':''}" data-id="${esc(a.id)}" tabindex="0"><header><b class="mmsi">${esc(a.mmsi)}</b>${vbadge(a)}${badge}<span class="lvi">${icon}</span>${star}</header>${body}<div class="cact">${acts}</div></article>`;
+}
+function renderRight(){
+  const el=$('#cards');
+  if(S.mode==='patrol'){
+    $('#rTitle').textContent='เรือคัดกรองแล้ว';$('#rHint').hidden=true;
+    const list=S.data.alerts.filter(a=>sc(a.id).state==='inspect');$('#rCount').textContent=list.length+' ลำ';
+    el.innerHTML=list.length?list.map(a=>card(a,'patrol')).join(''):'<div class="empty"><b>ยังไม่มีเรือที่ส่งไปตรวจ</b></div>';return;
+  }
+  $('#rTitle').textContent='Vessel Screening';$('#rHint').hidden=!S.data.alerts.length;
+  const list=ordered(S.data.alerts.filter(a=>!S.areaFilter||a.area===S.areaFilter));
+  $('#rCount').textContent=list.length?list.length+' รายการ':'';
+  el.innerHTML=list.length?list.map(a=>card(a)).join(''):S.data.alerts.length?`<div class="empty"><b>ไม่มีการแจ้งเตือนในเขต ${esc(S.areaFilter)}</b></div>`:emptyModel();
+}
+let ctx={id:null,t:0},lastClick={id:null,t:0};
+const cards=$('#cards');
+cards.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');const c=e.target.closest('.card');const a=c&&byId(c.dataset.id);
+  if(b){const k=b.dataset.act;
+    if(k==='demo')return loadDemo();if(k==='help')return openHelp();if(!a)return;
+    if(k==='star')toggleStar(a.id);else if(k==='detail'){S.open=a.id;setSel(a)}else if(k==='close'){S.open=null;renderAll()}
+    else if(k==='inspect')setScreen(a.id,'inspect');else if(k==='pass')setScreen(a.id,'pass');else if(k==='reset')setScreen(a.id,'pending');else if(k==='patrol')openPatrol(a.id);
+    return;}
+  if(!a)return;
+  if(S.mode==='patrol')return openPatrol(a.id);
+  const now=performance.now();
+  if(lastClick.id===a.id&&now-lastClick.t<450){lastClick={id:null,t:0};setScreen(a.id,'pass');return}
+  lastClick={id:a.id,t:now};if(S.sel!==a.id)setSel(a);
+});
+cards.addEventListener('contextmenu',e=>{const c=e.target.closest('.card');if(!c||S.mode==='patrol')return;e.preventDefault();const now=performance.now();if(ctx.id===c.dataset.id&&now-ctx.t<500){setScreen(c.dataset.id,'inspect');ctx={id:null,t:0}}else ctx={id:c.dataset.id,t:now}});
+cards.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('card')){const a=byId(e.target.dataset.id);if(a)setSel(a)}});
+
+/* ---------- map header ---------- */
+function renderMH(){
+  const mh=$('#mh');
+  if(S.mode==='patrol'){const a=byId(S.patrol);mh.innerHTML=`<button class="btn sm backbtn" id="back">${I.back}ตาราง</button><h2>แผนที่ประกอบการลาดตระเวนของเรือ รหัส : ${esc(a?a.mmsi:'')}</h2>`;$('#back').onclick=()=>setMode('table');return}
+  const vis=saved.areas.filter(a=>a.visible);
+  mh.innerHTML=`<h2>แผนที่ติดตามเรือในเขต :</h2><div class="chips">${vis.map(a=>`<button class="chip" data-area="${esc(a.id)}" aria-pressed="${S.areaFilter===a.id}" title="${esc(a.name)}">${esc(a.id)}</button>`).join('')||'<span class="note" style="margin:0">ยังไม่ได้กำหนดพื้นที่</span>'}</div>`;
+}
+$('#mh').addEventListener('click',e=>{const b=e.target.closest('[data-area]');if(!b)return;const id=b.dataset.area;S.areaFilter=S.areaFilter===id?null:id;const ar=saved.areas.find(a=>a.id===id);if(S.areaFilter&&ar)fitPts(ar.pts);renderAll()});
+
+/* ---------- info card in patrol ---------- */
+function patrolCard(){
+  const old=$('#infocard');if(old)old.remove();if(S.mode!=='patrol')return;const a=byId(S.patrol);if(!a)return;
+  const d=document.createElement('div');d.className='infocard';d.id='infocard';
+  d.innerHTML=`<ul><li>รหัสเรือ: ${esc(a.mmsi)}</li><li>Alert ID: ${esc(a.id)}</li><li>Alert: ${LV[a.level].en}</li><li>ช่วงเวลาเกิดเหตุ : ${range(a)}</li><li>สถานะเหตุการณ์ล่าสุด : ${STATUS[a.status]||esc(a.status)}</li><li>ประเภทเรือ : ${esc(a.vesselType||'—')}</li><li>AIS ล่าสุด: ${a.lastAis?hm(a.lastAis):'—'}</li></ul>`;
+  mapEl.appendChild(d);
+}
+function fitPatrol(a){const pts=[a.eventPos,a.lastPos].filter(Boolean);const v=S.data.vessels.get(a.mmsi);if(v&&a.start)v.track.filter(p=>p.t>=a.start-30*MIN).forEach(p=>pts.push([p.lat,p.lon]));fitPts(pts,.35)}
+function openPatrol(id){const a=byId(id);if(!a)return;S.patrol=id;S.sel=id;S.selM=a.mmsi;S.expanded=false;if(a.lastAis)setDayTime(a.lastAis);setMode('patrol');requestAnimationFrame(()=>{fitPatrol(a);drawMap()})}
+
+/* ---------- left panel ---------- */
+const coastSel=$('#aCoast');coastSel.innerHTML=COAST.map((c,i)=>`<option value="${i}">${c.n}</option>`).join('');
+function nextId(){let n=0;for(const a of saved.areas){const m=/^A-(\d+)$/.exec(a.id);if(m)n=Math.max(n,+m[1])}return'A-'+pad(n+1)}
+function renderLeft(){
+  const ins=S.mode==='patrol';$('#areaPanel').hidden=ins;$('#inspPanel').hidden=!ins;
+  if(ins){const a=byId(S.patrol);$('#inspFor').textContent=a?`เรือ ${a.mmsi} (${a.id})`:'';const l=(a&&saved.insp[a.id])||[];$('#inspList').innerHTML=l.slice().reverse().map(r=>`<li><time>${new Date(r.t).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'})}</time>${esc(r.text)}</li>`).join('');return}
+  document.querySelectorAll('#areaTabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.at===S.areaTab));
+  document.querySelectorAll('#areaForm [data-k]').forEach(d=>d.hidden=d.dataset.k!==S.areaTab);
+  const kind={bbox:'พิกัด',coast:'ระยะจากชายฝั่ง',draw:'วาดพื้นที่'};
+  $('#areaList').innerHTML=saved.areas.map(a=>`<li><input type="checkbox" data-vis="${esc(a.id)}" ${a.visible?'checked':''} aria-label="แสดง ${esc(a.id)}"><span class="aid">${esc(a.id)}</span><button class="anm" data-fit="${esc(a.id)}">${esc(a.name)}<small>${kind[a.kind]||''}</small></button><button class="xbtn" data-del="${esc(a.id)}" aria-label="ลบ ${esc(a.id)}">${I.x}</button></li>`).join('')||'<li class="note">ยังไม่มีพื้นที่</li>';
+  $('#presetList').innerHTML=Object.keys(ZCAT).map(k=>`<div class="pgroup"><i style="background:${ZCAT[k].c}"></i>${ZCAT[k].n}</div><ul class="plist">${PRESETS.filter(z=>z.cat===k).map(z=>`<li><input type="checkbox" data-pv="${z.id}" ${pOn(z)?'checked':''} aria-label="แสดง ${esc(z.name)}"><button type="button" data-pfit="${z.id}">${esc(z.name)}${zoneLive(z)?'<span class="live">มีผลวันนี้</span>':''}<small>${z.period?periodTxt(z.period)+' · ':''}${esc(z.note)}</small></button></li>`).join('')}</ul>`).join('');
+  mapEl.classList.toggle('drawing',!!(S.draw&&!S.draw.done));
+}
+function drawStat(){const d=S.draw;$('#drawStat').textContent=!d?'ยังไม่ได้วางจุด':d.done?`ปิดรูปแล้ว ${d.pts.length} จุด`:`วางแล้ว ${d.pts.length} จุด`;$('#aDraw').textContent=d&&!d.done?'กำลังวาด...':'เริ่มวาด';mapEl.classList.toggle('drawing',!!(d&&!d.done))}
+function finishDraw(){const d=S.draw;if(!d)return;if(d.pts.length<3){$('#aErr').textContent='ต้องมีอย่างน้อย 3 จุด';return}d.done=true;$('#aErr').textContent='';drawStat();drawMap()}
+$('#areaTabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.areaTab=b.dataset.at;S.preview=null;$('#aErr').textContent='';if(S.areaTab!=='draw'&&S.draw&&!S.draw.done)S.draw=null;drawStat();renderLeft();drawMap()};
+$('#aDraw').onclick=()=>{S.draw={pts:[],done:false};S.preview=null;drawStat();drawMap()};
+$('#aUndo').onclick=()=>{if(S.draw){S.draw.pts.pop();S.draw.done=false;drawStat();drawMap()}};
+$('#aNew').onclick=()=>{$('#aName').value='';S.preview=null;S.draw=null;$('#aErr').textContent='';drawStat();drawMap();$('#aName').focus()};
+function buildPts(){
+  const err=m=>{$('#aErr').textContent=m;return null};$('#aErr').textContent='';
+  if(S.areaTab==='bbox'){const n=['#aLat0','#aLat1','#aLon0','#aLon1'].map(s=>parseFloat($(s).value));if(n.some(isNaN))return err('กรอกพิกัดให้ครบทั้ง 4 ช่อง');if(n[0]<-90||n[1]>90||n[2]<-180||n[3]>180)return err('พิกัดอยู่นอกช่วงที่ถูกต้อง');if(n[0]>=n[1]||n[2]>=n[3])return err('ค่าต่ำสุดต้องน้อยกว่าค่าสูงสุด');return bboxPts(...n)}
+  if(S.areaTab==='coast'){const k=parseFloat($('#aKm').value);if(!(k>0&&k<=200))return err('ระยะออกจากชายฝั่งต้องอยู่ระหว่าง 0–200 km');return coastPts(COAST[+coastSel.value],k)||err('ไม่พบแนวชายฝั่งช่วงนี้')}
+  const d=S.draw;if(!d||d.pts.length<3)return err('วาดพื้นที่อย่างน้อย 3 จุดก่อน');if(!d.done)d.done=true;return d.pts.slice();
+}
+$('#aPrev').onclick=()=>{const p=buildPts();if(!p)return;if(S.areaTab!=='draw')S.preview=p;fitPts(p,.3);drawStat();drawMap()};
+$('#areaForm').onsubmit=e=>{
+  e.preventDefault();const p=buildPts();if(!p)return;const id=nextId();
+  const meta=S.areaTab==='coast'?{coast:COAST[+coastSel.value].n,km:parseFloat($('#aKm').value)}:{};
+  saved.areas.push({id,name:$('#aName').value.trim()||id,kind:S.areaTab,pts:p.map(q=>[+q[0].toFixed(4),+q[1].toFixed(4)]),visible:true,...meta});
+  persist();S.preview=null;S.draw=null;$('#aName').value='';drawStat();emit('areas',getAreas());toast(`บันทึกพื้นที่ ${id} แล้ว`);renderAll();
+};
+$('#areaList').onclick=e=>{
+  const f=e.target.closest('[data-fit]'),d=e.target.closest('[data-del]');
+  if(f){const a=saved.areas.find(x=>x.id===f.dataset.fit);if(a){fitPts(a.pts);drawMap()}}
+  if(d){const i=saved.areas.findIndex(x=>x.id===d.dataset.del);if(i<0)return;const [rm]=saved.areas.splice(i,1);if(S.areaFilter===rm.id)S.areaFilter=null;persist();emit('areas',getAreas());renderAll();toast(`ลบพื้นที่ ${rm.id}`,()=>{saved.areas.splice(i,0,rm);persist();emit('areas',getAreas());renderAll()})}
+};
+$('#presetList').onchange=e=>{const id=e.target.dataset.pv;if(!id)return;saved.pvis[id]=e.target.checked;persist();drawMap()};
+$('#presetList').onclick=e=>{const b=e.target.closest('[data-pfit]');if(!b)return;const z=PRESETS.find(x=>x.id===b.dataset.pfit);if(!z)return;saved.pvis[z.id]=true;persist();fitPts(z.pts,.25);renderLeft();drawMap()};
+$('#pFit').onclick=()=>{const pts=PRESETS.filter(pOn).flatMap(z=>z.pts);if(pts.length){fitPts(pts,.08);drawMap()}};
+$('#areaList').onchange=e=>{const v=e.target.dataset.vis;if(!v)return;const a=saved.areas.find(x=>x.id===v);if(a){a.visible=e.target.checked;persist();renderAll()}};
+$('#inspForm').onsubmit=e=>{e.preventDefault();const tx=$('#inspText').value.trim();const a=byId(S.patrol);if(!tx||!a)return;(saved.insp[a.id]=saved.insp[a.id]||[]).push({t:Date.now(),text:tx});persist();$('#inspText').value='';emit('inspection',{alertId:a.id,mmsi:a.mmsi,text:tx,t:Date.now()});toast('บันทึกผลการตรวจแล้ว');renderLeft()};
+
+/* ---------- timeline ---------- */
+const track=$('#track');
+const tx=t=>((t-S.day-S.win[0])/(S.win[1]-S.win[0])*100);
+function setDayTime(t){S.day=dayOf(t);S.t=t;fillDate()}
+function setT(t){
+  S.t=Math.max(S.day,Math.min(t,S.day+DAY-MIN));const r=S.t-S.day,span=S.win[1]-S.win[0];
+  if(r<S.win[0]||r>S.win[1]){let a=r-span/2;a=Math.max(0,Math.min(a,DAY-span));S.win=[a,a+span]}
+  drawMap();renderTL();if(S.mode==='patrol')patrolCard();
+}
+function segHTML(m,tall){
+  let h='';const v=S.data.vessels.get(m);
+  if(v&&v.track.length){const a=Math.max(0,tx(v.track[0].t)),b=Math.min(100,tx(v.track[v.track.length-1].t));if(b>a)h+=`<div class="tl-cov" style="left:${a}%;width:${b-a}%"></div>`}
+  for(const al of S.data.alerts){if(al.mmsi!==m||!al.start)continue;const a=tx(al.start),b=tx(al.end||Math.max(S.data.updatedAt||al.start,al.start+MIN));if(b<0||a>100)continue;const l=Math.max(0,a);h+=`<div class="tl-seg" style="left:${l}%;width:${Math.min(100,b)-l}%;background:${LV[al.level].c}"></div>`}
+  return h;
+}
+function renderTL(){
+  const span=S.win[1]-S.win[0];const steps=[[4*HOUR,2*HOUR],[2*HOUR,HOUR],[HOUR,30*MIN],[30*MIN,15*MIN],[15*MIN,10*MIN],[0,5*MIN]];
+  let step=steps.find(s=>span>s[0]*6)?.[1]||5*MIN;if(span>12*HOUR)step=2*HOUR;
+  let h='<div class="tl-base"></div>';
+  if(S.selM)h+=segHTML(S.selM);else for(const al of S.data.alerts){if(!al.start)continue;const a=tx(al.start),b=tx(al.end||Math.max(S.data.updatedAt||al.start,al.start+MIN));if(b<0||a>100)continue;const l=Math.max(0,a);h+=`<div class="tl-seg" style="left:${l}%;width:${Math.min(100,b)-l}%;background:${LV[al.level].c};opacity:.8"></div>`}
+  const narrow=track.clientWidth<520;let i=0;
+  for(let t=Math.ceil(S.win[0]/step)*step;t<=S.win[1];t+=step,i++){if(narrow&&i%2)continue;const x=(t-S.win[0])/span*100;if(x<2||x>98)continue;h+=`<div class="tl-tick" style="left:${x}%">${hm(S.day+t)}</div>`}
+  h+=`<div class="tl-tick" style="left:0;transform:none">${hm(S.day+S.win[0])}</div><div class="tl-tick" style="left:auto;right:0;transform:none">${S.win[1]>=DAY?'23:59':hm(S.day+S.win[1])}</div>`;
+  const hx=tx(S.t);if(hx>=0&&hx<=100)h+=`<div class="tl-head" style="left:${hx}%"></div>`;
+  track.innerHTML=h;
+  const d=new Date(S.t+OFF);$('#clock').textContent=pad(d.getUTCHours())+' : '+pad(d.getUTCMinutes());
+  const v=S.selM&&S.data.vessels.get(S.selM);
+  $('#tlTitle').innerHTML=S.selM?`Tracking Timeline NO: <span style="color:${v&&v.level?LV[v.level].c:'var(--ink)'}">${esc(S.selM)}</span>`:'Tracking Timeline &nbsp;All Vessel';
+  $('#pPlay').innerHTML=S.playing?I.pause:I.play;$('#pPlay').setAttribute('aria-label',S.playing?'หยุด':'เล่น');
+  if(S.expanded)renderTLX();
+}
+function renderTLX(){
+  const vs=[...S.data.vessels.values()].filter(v=>v.level).sort((a,b)=>LVORD[a.level]-LVORD[b.level]);
+  const hx=tx(S.t);
+  $('#tlx').innerHTML=vs.length?vs.map(v=>`<div class="tlx-row" data-m="${esc(v.mmsi)}"><div class="tlx-h">Tracking Timeline NO: <span style="color:${LV[v.level].c}">${esc(v.mmsi)}</span></div><div class="tlx-bar">${segHTML(v.mmsi)}${hx>=0&&hx<=100?`<div style="position:absolute;left:${hx}%;top:-6px;bottom:-6px;width:2px;background:var(--ink)"></div>`:''}</div></div>`).join(''):'<div class="empty"><b>ยังไม่มีข้อมูลเส้นทางเรือ</b>เมื่อโมเดลส่งผลเข้ามา Timeline ของแต่ละลำจะแสดงที่นี่</div>';
+}
+$('#tlx').onclick=e=>{const r=e.target.closest('[data-m]');if(!r)return;const a=ordered(S.data.alerts.filter(x=>x.mmsi===r.dataset.m))[0];S.expanded=false;$('#center').classList.remove('expanded');if(a)setSel(a);else renderAll()};
+$('#tlGrip').onclick=()=>{S.expanded=!S.expanded;$('#center').classList.toggle('expanded',S.expanded);$('#tlGrip').setAttribute('aria-label',S.expanded?'กลับไปที่แผนที่':'ขยาย Timeline ทุกลำ');renderTL();if(!S.expanded)requestAnimationFrame(drawMap)};
+let tdrag=false;
+const tAt=e=>{const r=track.getBoundingClientRect();return S.day+S.win[0]+(e.clientX-r.left)/r.width*(S.win[1]-S.win[0])};
+track.addEventListener('pointerdown',e=>{tdrag=true;track.setPointerCapture(e.pointerId);setT(tAt(e))});
+track.addEventListener('pointermove',e=>{if(tdrag)setT(tAt(e))});
+track.addEventListener('pointerup',()=>{tdrag=false});
+track.addEventListener('wheel',e=>{e.preventDefault();const r=track.getBoundingClientRect();const f=(e.clientX-r.left)/r.width;const span=S.win[1]-S.win[0];const ns=Math.max(20*MIN,Math.min(DAY,span*Math.exp(e.deltaY*.0015)));const c=S.win[0]+f*span;let a=c-f*ns;a=Math.max(0,Math.min(a,DAY-ns));S.win=[a,a+ns];renderTL()},{passive:false});
+let last=0;
+function loop(ts){if(!S.playing)return;const dt=last?ts-last:0;last=ts;setT(S.t+dt*S.speed*60);if(S.t>=S.day+DAY-MIN){S.playing=false;renderTL();return}requestAnimationFrame(loop)}
+$('#pPlay').onclick=()=>{S.playing=!S.playing;last=0;if(S.playing)requestAnimationFrame(loop);renderTL()};
+function jump(dir){
+  const al=S.data.alerts.filter(a=>!S.selM||a.mmsi===S.selM);const b=[...new Set(al.flatMap(a=>[a.start,a.end]).filter(Boolean))].sort((x,y)=>x-y);
+  const t=dir<0?b.filter(x=>x<S.t-30e3).pop():b.find(x=>x>S.t+30e3);setT(t??S.t+dir*10*MIN);
+}
+$('#pPrev').onclick=()=>jump(-1);$('#pNext').onclick=()=>jump(1);
+$('#m5').onclick=()=>setT(S.t-5*MIN);$('#p5').onclick=()=>setT(S.t+5*MIN);
+$('#speeds').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;S.speed=+b.dataset.s;document.querySelectorAll('#speeds button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
+$('#pReset').onclick=()=>{S.playing=false;S.win=[0,DAY];S.speed=1;document.querySelectorAll('#speeds button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.s==='1'));const u=S.data.updatedAt;if(u&&dayOf(u)===S.day)S.t=u;else S.t=S.day+12*HOUR;setT(S.t)};
+function fillDate(){
+  const d=new Date(S.day+OFF),y=d.getUTCFullYear(),m=d.getUTCMonth(),dd=d.getUTCDate();const nd=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+  $('#dD').innerHTML=Array.from({length:nd},(_,i)=>`<option value="${i+1}"${i+1===dd?' selected':''}>${i+1}</option>`).join('');
+  $('#dM').innerHTML=MONTHS.map((n,i)=>`<option value="${i}"${i===m?' selected':''}>${n}</option>`).join('');
+  const ys=[];for(let k=y-3;k<=y+1;k++)ys.push(k);$('#dY').innerHTML=ys.map(k=>`<option value="${k}"${k===y?' selected':''}>${k+543}</option>`).join('');
+}
+function onDate(){const y=+$('#dY').value,m=+$('#dM').value;const nd=new Date(Date.UTC(y,m+1,0)).getUTCDate();const dd=Math.min(+$('#dD').value,nd);const off=S.t-S.day;S.day=Date.UTC(y,m,dd)-OFF;S.t=S.day+off;fillDate();renderLeft();setT(S.t)}
+['#dD','#dM','#dY'].forEach(s=>$(s).onchange=onDate);
+
+/* ---------- table ---------- */
+function renderTable(){
+  const al=S.data.alerts;const cnt={all:al.length,watch:al.filter(a=>sc(a.id).star).length,screened:al.filter(a=>sc(a.id).state==='inspect').length};
+  const lab={all:'จำนวนเรือทั้งหมด',watch:'เรือระหว่างการตรวจ/ติดดาว',screened:'เรือคัดกรองแล้ว'};
+  document.querySelectorAll('#tabs [data-tab]').forEach(b=>{b.textContent=`${lab[b.dataset.tab]} (${cnt[b.dataset.tab]})`;b.classList.toggle('pri',b.dataset.tab===S.tab)});
+  const zones=[...new Set([...saved.areas.map(a=>a.id),...al.map(a=>a.area).filter(Boolean)])];const fz=$('#fz').value;
+  $('#fz').innerHTML='<option value="">ทุกเขต</option>'+zones.map(z=>`<option${z===fz?' selected':''}>${esc(z)}</option>`).join('');
+  const q=$('#q').value.trim().toLowerCase(),so=$('#sort').value;
+  let list=al.filter(a=>S.tab==='all'||(S.tab==='watch'?sc(a.id).star:sc(a.id).state==='inspect')).filter(a=>!fz||a.area===fz).filter(a=>!q||a.mmsi.toLowerCase().includes(q)||a.id.toLowerCase().includes(q));
+  const cmp={time:(a,b)=>(b.time||0)-(a.time||0),level:(a,b)=>LVORD[a.level]-LVORD[b.level],area:(a,b)=>a.area.localeCompare(b.area),ais:(a,b)=>(b.lastAis||0)-(a.lastAis||0)}[so];
+  const rk={inspect:0,pending:1,pass:2};list.sort((a,b)=>(rk[sc(a.id).state]-rk[sc(b.id).state])||cmp(a,b));
+  const scr=S.tab==='screened';
+  const head=scr?['เวลา','Alert ID','รหัส','ระดับ Alert','เขต','AIS ล่าสุด','รายละเอียด','สถานะการออกตรวจ']:['เวลา','Alert ID','รหัส','Alert','รายละเอียด','เขต','AIS ล่าสุด','สถานะการคัดกรอง','ดาว'];
+  const lv=a=>`<td class="lv lv-${a.level}">${LV[a.level].n}</td>`;
+  const rows=list.map(a=>{const s=sc(a.id);const base=`<td class="time">${a.time?hm(a.time):'—'}</td><td class="num">${esc(a.id)}</td><td class="num">${esc(a.mmsi)}</td>`;
+    if(scr)return `<tr data-id="${esc(a.id)}">${base}${lv(a)}<td>${esc(a.area||'—')}</td><td class="time">${ago(a.lastAis)}</td><td><button class="btn sm" data-act="patrol">ดูแผนที่ประกอบการลาดตระเวนของเรือ</button></td><td><select data-patrol aria-label="สถานะการออกตรวจ">${Object.entries(PATROL).map(([k,n])=>`<option value="${k}"${s.patrol===k?' selected':''}>${n}</option>`).join('')}</select></td></tr>`;
+    return `<tr data-id="${esc(a.id)}" class="${s.state==='inspect'?'is-inspect':''}">${base}${lv(a)}<td class="l"><ul><li>${vbadge(a)} ${esc(a.title)}</li><li>สถานะเหตุการณ์ล่าสุด : ${STATUS[a.status]||esc(a.status)}</li><li>ตำแหน่งขณะเกิดเหตุ : ${fmtPos(a.eventPos)}</li><li>ตำแหน่งล่าสุด : ${fmtPos(a.lastPos)}</li><li>ช่วงเวลาเกิดเหตุ : ${range(a)}</li><li>ประเภทเรือ : ${esc(a.vesselType||'—')}</li></ul><button class="btn sm" data-act="track">ดู Tracking Timeline</button></td><td>${esc(a.area||'—')}</td><td class="time">${ago(a.lastAis)}</td><td><span class="sbtns"><button class="sbtn ok${s.state==='pass'?' on':''}" data-act="pass" aria-label="ผ่าน ไม่ต้องตรวจ" title="ผ่าน ไม่ต้องตรวจ">${I.ok}</button><button class="sbtn no${s.state==='inspect'?' on':''}" data-act="inspect" aria-label="ส่งไปตรวจ" title="ส่งไปตรวจ">${I.no}</button></span></td><td><button class="star${s.star?' on':''}" data-act="star" aria-pressed="${s.star}" aria-label="ติดดาว">${I.star}</button></td></tr>`}).join('');
+  const emptyMsg=!al.length?'ยังไม่มีผลจากโมเดล รายการจะแสดงเมื่อระบบตรวจจับส่งผลเข้ามา':S.tab==='screened'?'ยังไม่มีเรือที่ส่งไปตรวจ':S.tab==='watch'?'ยังไม่มีเรือที่ติดดาว':'ไม่พบรายการที่ตรงกับตัวกรอง';
+  $('#tbl').innerHTML=`<thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="${head.length}" class="tempty">${emptyMsg}${!al.length?'<br><button class="btn sm" data-act="demo" style="margin-top:10px">ดูตัวอย่างข้อมูล</button>':''}</td></tr>`}</tbody>`;
+}
+$('#tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){S.tab=b.dataset.tab;renderTable()}};
+['#fz','#sort'].forEach(s=>$(s).onchange=renderTable);$('#q').oninput=renderTable;
+$('#tbl').onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;if(b.dataset.act==='demo')return loadDemo();const a=byId(b.closest('tr').dataset.id);if(!a)return;const k=b.dataset.act;
+  if(k==='star')toggleStar(a.id);else if(k==='pass')setScreen(a.id,sc(a.id).state==='pass'?'pending':'pass');else if(k==='inspect')setScreen(a.id,sc(a.id).state==='inspect'?'pending':'inspect');else if(k==='patrol')openPatrol(a.id);else if(k==='track'){setMode('map');setSel(a)}};
+$('#tbl').onchange=e=>{if(!e.target.matches('[data-patrol]'))return;const id=e.target.closest('tr').dataset.id;sc(id).patrol=e.target.value;persist();emit('patrolStatus',{alertId:id,status:e.target.value})};
+
+/* ---------- modes, header ---------- */
+function setMode(m){
+  S.mode=m;S.playing=false;const app=$('#app');app.classList.toggle('tablemode',m==='table');
+  if(m==='patrol'&&innerWidth>1180)app.classList.add('showleft');
+  $('#vMap').setAttribute('aria-pressed',m!=='table');$('#vTable').setAttribute('aria-pressed',m==='table');
+  if(m!=='patrol'){S.patrol=null}
+  renderAll();if(m!=='table')requestAnimationFrame(()=>{W=mapEl.clientWidth;H=mapEl.clientHeight;drawMap()});
+}
+$('.views').onclick=e=>{const b=e.target.closest('[data-v]');if(b)setMode(b.dataset.v)};
+$('#bArea').onclick=()=>{if(S.mode==='table')setMode('map');const app=$('#app');app.classList.toggle('showleft');$('#bArea').classList.toggle('pri',app.classList.contains('showleft'));requestAnimationFrame(()=>{W=mapEl.clientWidth;H=mapEl.clientHeight;drawMap()})};
+if(innerWidth<=1180){$('#app').classList.remove('showleft');$('#bArea').classList.remove('pri')}
+$('#bTheme').onclick=()=>{const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=dark?'light':'dark';saved.theme=r.dataset.theme;persist()};
+function renderAll(){
+  $('#upd').textContent=S.data.updatedAt?`อัปเดตล่าสุด ${hm(S.data.updatedAt)} น.`:'รอผลจากโมเดล';
+  renderLeft();renderRight();renderMH();drawMap();renderTL();patrolCard();if(S.mode==='table')renderTable();
+}
+
+/* ---------- help / data input ---------- */
+const dlg=$('#help');
+function openHelp(){$('#pasteErr').textContent='';try{dlg.showModal()}catch(e){dlg.setAttribute('open','')}}
+$('#bHelp').onclick=openHelp;$('#helpClose').onclick=()=>dlg.close();
+const copy=async(t,btn)=>{try{await navigator.clipboard.writeText(t);const o=btn.textContent;btn.textContent='คัดลอกแล้ว';setTimeout(()=>btn.textContent=o,1500)}catch(e){toast('คัดลอกไม่ได้ในหน้าต่างนี้ เลือกข้อความแล้วกด Ctrl+C แทน')}};
+$('#copySchema').onclick=e=>copy($('#schema').textContent,e.currentTarget);
+$('#copyAreas').onclick=e=>copy(JSON.stringify(getAreas(),null,2),e.currentTarget);
+function tryLoad(txt){try{const d=JSON.parse(txt);load(d);dlg.close();toast(`โหลดผลแล้ว ${S.data.alerts.length} การแจ้งเตือน`)}catch(err){$('#pasteErr').textContent='อ่าน JSON ไม่ได้: '+err.message}}
+$('#pasteLoad').onclick=()=>tryLoad($('#paste').value);
+$('#file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(tryLoad);e.target.value=''};
+$('#demoBtn').onclick=()=>{dlg.close();loadDemo()};
+$('#clearBtn').onclick=()=>{load({});dlg.close()};
+function getAreas(){return saved.areas.map(a=>({id:a.id,name:a.name,kind:a.kind,polygon:a.pts.map(p=>({lat:p[0],lon:p[1]})),...(a.coast?{coast:a.coast,km:a.km}:{})})).concat(PRESETS.filter(pOn).map(z=>({id:z.id,name:z.name,kind:'preset-'+z.cat,approximate:true,period:z.period?periodTxt(z.period):null,polygon:z.pts.map(p=>({lat:+p[0].toFixed(4),lon:+p[1].toFixed(4)}))})))}
+window.addEventListener('message',e=>{const d=e.data;if(d&&d.type==='maritime:results')load(d.data)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.draw&&!S.draw.done){S.draw=null;drawStat();drawMap()}});
+
+window.MaritimeUI={load,clear:()=>load({}),getAreas,getScreening:()=>JSON.parse(JSON.stringify(saved.screen)),getInspections:()=>JSON.parse(JSON.stringify(saved.insp)),on:(e,f)=>{(handlers[e]=handlers[e]||[]).push(f)},sample:sampleData};
+
+/* ---------- boot ---------- */
+fillDate();renderAll();drawStat();
+if(location.hash==='#demo')requestAnimationFrame(()=>requestAnimationFrame(loadDemo));
+if(RESULTS_URL){const pull=()=>fetch(RESULTS_URL,{cache:'no-store'}).then(r=>r.json()).then(d=>{const keep={sel:S.sel,selM:S.selM,t:S.t,mode:S.mode};S.data=normalize(d);Object.assign(S,keep);renderAll()}).catch(err=>console.warn('results',err));pull();setInterval(pull,60e3)}
+}
+</script>
+</body>
+</html>
